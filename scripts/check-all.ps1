@@ -52,15 +52,14 @@ Invoke-Step 'avolition: python tests' $Avolition { & $Python -m unittest discove
 Invoke-Step 'stager: python tests' $Stager { & $Python -m unittest discover -s tests -p 'test_*.py' }
 Invoke-Step 'stager: node tests' $Stager { node --test (Get-ChildItem tests\*.test.mjs, tests\*.test.cjs).FullName }
 
-Invoke-Step 'c4d: plugins load from project folders' $Avolition {
-    $ok = $true
-    foreach ($pair in @(@('Avolition C4D Bridge', (Join-Path $Avolition 'c4d-plugin\Avolition C4D Bridge')), @('Avolition Stager', $Stager))) {
-        $item = Get-Item -LiteralPath (Join-Path $Plugins $pair[0]) -ErrorAction SilentlyContinue
-        $target = if ($item -and $item.LinkType -eq 'Junction') { [string]$item.Target } else { $null }
-        if ($target -and ([IO.Path]::GetFullPath($target).TrimEnd('\') -eq [IO.Path]::GetFullPath($pair[1]).TrimEnd('\'))) { Write-Host "junction ok: $($pair[0]) -> $target" }
-        else { Write-Host "NOT LINKED: plugins\$($pair[0]) is not a junction to $($pair[1])" -ForegroundColor Yellow; $ok = $false }
+Invoke-Step 'c4d: plugin loads from project folder' $Avolition {
+    $item = Get-Item -LiteralPath (Join-Path $Plugins 'Avolition') -ErrorAction SilentlyContinue
+    $target = if ($item -and $item.LinkType -eq 'Junction') { [string]$item.Target } else { $null }
+    if ($target -and ([IO.Path]::GetFullPath($target).TrimEnd('\') -eq [IO.Path]::GetFullPath($Stager).TrimEnd('\'))) {
+        Write-Host "junction ok: plugins\Avolition -> $target"; $global:LASTEXITCODE = 0
+    } else {
+        Write-Host "NOT LINKED: plugins\Avolition is not a junction to $Stager" -ForegroundColor Yellow; $global:LASTEXITCODE = 1
     }
-    $global:LASTEXITCODE = $(if ($ok) { 0 } else { 1 })
 }
 
 Invoke-Step 'c4d: headless plugin check (c4dpy)' $Avolition {

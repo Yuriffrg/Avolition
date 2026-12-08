@@ -98,10 +98,10 @@ def _get_registration(source_library=False):
     try:
         from whitehound_camera import registration
     except ImportError as exc:
-        raise RuntimeError('Install the matching Avolition Stager plugin and restart Cinema 4D.') from exc
+        raise RuntimeError('Install the Avolition C4D plugin 0.26.0 (it includes Stager) and restart Cinema 4D.') from exc
     if source_library and getattr(registration, 'REGISTRATION_SOURCE_LIBRARY_VERSION', 0) < 1:
-        raise RuntimeError('This import needs Avolition Stager support for unassigned Motion Sources. '
-                           'Install the updated Stager plugin separately and restart Cinema 4D.')
+        raise RuntimeError('This import needs Stager support for unassigned Motion Sources. '
+                           'Install the Avolition C4D plugin 0.26.0 and restart Cinema 4D.')
     return registration.register_rig
 
 

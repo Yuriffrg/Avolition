@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import sys
 import zipfile
-from bundle_c4d_bridge import bundle as bundle_c4d_bridge
+from bundle_c4d_plugin import bundle as bundle_c4d_plugin
 
 
 def stamp_windows_branding(target, source):
@@ -28,6 +28,7 @@ def main():
     parser.add_argument('--source', required=True, type=Path)
     parser.add_argument('--build-root', required=True, type=Path)
     parser.add_argument('--electron', required=True, type=Path)
+    parser.add_argument('--stager', type=Path, help='Avolition Stager source (default: ../stager beside --source)')
     parser.add_argument('--go-core', type=Path, help='Go owio-core.exe: the complete backend (no frozen Python core)')
     args = parser.parse_args()
     source, build = args.source.resolve(), args.build_root.resolve()
@@ -72,7 +73,7 @@ def main():
     shutil.copytree(source/'tests/material-assets', target/'Example assets')
     (target/'library').mkdir()
     (target/'toolchain').mkdir()
-    bundle_c4d_bridge(source, target/'Cinema 4D')
+    bundle_c4d_plugin(source, target/'Cinema 4D', args.stager)
     shutil.copytree(source, target/'source', ignore=shutil.ignore_patterns(
         '.git', '__pycache__', '*.pyc', '.build', 'node_modules', 'toolchain', 'library', 'Open in Browser.cmd'))
     licenses = target/'LICENSES'
@@ -99,7 +100,8 @@ def main():
         'Avolition 0.8.39\n\nExtract this entire folder, then double-click Avolition.exe.\n'
         'Keep Avolition.exe beside its resources, locales, and runtime files.\n'
         'Avolition opens its own desktop window. Preview needs no browser, Python, Cinema 4D, or internet.\n'
-        'Optional C4D/Octane export requires Cinema 4D and the included Cinema 4D/Avolition C4D Bridge plugin.\n\n'
+        'Optional C4D/Octane export and Stager need Cinema 4D and the included Cinema 4D/Avolition plugin 0.26.0 (export bridge and Stager in one).\n'
+        'Remove older Avolition C4D Bridge and Avolition Stager plugin folders first; keep only one Avolition plugin installed.\n\n'
         'Toolchain: choose Overwatch Install and install the official Toolchain. Use its Animations or Maps tabs to choose an asset to extract.\n'
         'Output Directory defaults to library beside Avolition.exe. Use Library restores this default.\n'
         'Toolchain downloads and dependencies stay under toolchain beside Avolition.exe, separate from assets.\n'
@@ -124,12 +126,12 @@ def main():
         'Select several setups and click Create Stager rig to import one character into the active C4D project.\n'
         'Review the project, rig type and POV camera. Create the rig, then Refresh scene and assign Idle and controls in Stager.\n'
         'No role selection or Idle is required for import. Existing Stager assignments and artist-created clips survive re-import.\n'
-        'Install the bundled Bridge 0.7.16 and separately released Stager 0.25.1 for this workflow. Stager is not bundled.\n'
+        'Install the bundled Avolition C4D plugin 0.26.0 for this workflow; it includes Stager.\n'
         'Entries start unchecked and include the whole entity, even with one assigned clip. C4D is the only export format.\n'
         'Maps: scan an exported map folder, expand maps and variant folders, then choose an .owmap scene.\n'
         'Map textures cover the scene at adaptive preview resolution. C4D baking uses source-resolution textures.\n'
         'Engine collision meshes are omitted using the Blender importer material list. Source geometry keeps its original scale.\n'
-        'Map C4D export requires the bundled Avolition C4D Bridge 0.7.16. Map lights, sounds and effects are not included.\n'
+        'Map C4D export requires the bundled Avolition C4D plugin 0.26.0. Map lights, sounds and effects are not included.\n'
         'Double-click scene, model or mesh names under Scene objects to rename them for future exports. Source files and joint names stay unchanged.\n'
         'Example assets contains a small synthetic rig for trying the controls.\n', encoding='utf-8')
     (target/'BUILD.json').write_text(json.dumps({'app': 'Avolition', 'version': '0.8.39',

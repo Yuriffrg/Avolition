@@ -129,7 +129,7 @@ const report = {passed:false, executable, scratch, hidden:true, qaOnlyNoSandbox:
   },{entity,assignments,output,assets});
   assert.equal(ipc.status.ok,true);assert.equal(ipc.status.data.connected,false);
   assert.equal(ipc.result.ok,false);
-  assert.match(ipc.result.error,/Avolition C4D Bridge/,'Real valid combined IPC reaches the native bridge availability check.');
+  assert.match(ipc.result.error,/Avolition C4D plugin/,'Real valid combined IPC reaches the native bridge availability check.');
   assert.doesNotMatch(ipc.result.error,/unknown.*method|not allowed|unsupported.*method/i);
   assert.equal(ipc.invalid.ok,false);assert.match(ipc.invalid.error,/unique animation assignment/);
   await openAnimationSetup(page);
@@ -155,7 +155,7 @@ const report = {passed:false, executable, scratch, hidden:true, qaOnlyNoSandbox:
   assert.equal(await page.locator('#export-queue-summary').innerText(),'1 of 1 selected');
   await page.locator('#create-stager-rig').dispatchEvent('click');
   await page.waitForFunction(()=>document.querySelector('#stager-document').textContent==='Unavailable');
-  assert.match(await page.locator('#stager-status').innerText(),/Avolition C4D Bridge|Cinema 4D/);
+  assert.match(await page.locator('#stager-status').innerText(),/Avolition C4D plugin|Cinema 4D/);
   assert.equal(await page.locator('#stager-insert').isDisabled(),true);
   await page.locator('#stager-cancel').dispatchEvent('click');
   await page.waitForFunction(()=>!document.querySelector('#create-stager-rig').disabled);

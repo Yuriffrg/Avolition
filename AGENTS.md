@@ -10,8 +10,8 @@ desktop/main.cjs (Electron)  ── spawns ──▶  owio-core --stdio   (Go, g
    │  JSON lines + binary frames            internal/api = the API (was app.py BrowserAPI)
    ▼
 web/*.js (three.js renderer)   calls window.pywebview.api.<method>(...)
-c4d-plugin/ + owpreview/c4d_bridge.py, c4d_scene.py, c4d_octane.py
-   = Cinema 4D companion, still Python, runs inside Cinema 4D (file mailbox)
+../stager (Avolition.pyp) + owpreview/c4d_*.py as whitehound_c4d
+   = the one Avolition Cinema 4D plugin, Python, runs inside Cinema 4D (file mailbox)
 ```
 
 - **The backend is Go.** `gocore/cmd/owio-core` is the shipped `owio-core.exe`;
@@ -22,7 +22,8 @@ c4d-plugin/ + owpreview/c4d_bridge.py, c4d_scene.py, c4d_octane.py
   not as runtime code. Go oracle tests call them (`gocore/internal/oracle`) and
   `gocore/bench/difftest.py` replays identical requests through both cores.
   Exception: `c4d_bridge.py` (`BridgeService`), `c4d_scene.py` and
-  `c4d_octane.py` are bundled into the Cinema 4D plugin and are live code.
+  `c4d_octane.py` (all `owpreview/c4d_*.py` but `c4d_export.py`) are bundled into the Avolition Cinema 4D plugin as
+  `whitehound_c4d` (tools/bundle_c4d_plugin.py) and are live code.
 - **Transport:** requests are one JSON object per line. When the host sends
   `"binary": true` (desktop/main.cjs does; the `--serve` bridge sends header
   `X-Avolition-Binary: 1`), large replies (`load_entity`, `preview_entity`,
@@ -47,13 +48,11 @@ c4d-plugin/ + owpreview/c4d_bridge.py, c4d_scene.py, c4d_octane.py
 
 ## Avolition and Stager
 
-Avolition owns the exporter, the Go core and the Avolition C4D Bridge. Avolition
-Stager has its own source tree, package and release number. Build and test
-exporter changes here. Use Stager's published registration interface for the
-optional rig link. Keep scene storage, driving and recording in Stager.
-Visual changes can follow Stager's conventions using exporter-owned styles and
-assets. Avolition preview, file export and packaging operate independently of
-the Stager application.
+Since Stager 0.26.0 the Avolition C4D Bridge and Avolition Stager are one Cinema 4D plugin, **Avolition**,
+with one version. Its source is the sibling `../stager` project; the export modules stay here in
+`owpreview/c4d_*.py` (the Python reference and Go oracle tests use them) and are copied in as
+`whitehound_c4d` when packaging (`tools/bundle_c4d_plugin.py`, called by `tools/package_desktop.py`).
+Avolition preview and file export operate without Cinema 4D; C4D export and Create Stager rig need the plugin.
 
 ## Making a change
 
@@ -68,8 +67,9 @@ the Stager application.
    strings and reads reply keys; keep them stable.
 4. **UI/renderer changes** go in `web/`; keep both plain arrays and typed arrays
    working where reply data is consumed.
-5. **Cinema 4D plugin changes** stay in Python (`c4d-plugin/`, `owpreview/c4d_*.py`);
-   the mailbox protocol is shared with `gocore/internal/c4dbridge`.
+5. **Cinema 4D plugin changes** stay in Python: export code in `owpreview/c4d_*.py`, plugin entry and
+   registration in `../stager` (`Avolition.pyp`, `whitehound_camera/export_bridge.py`); the mailbox protocol
+   is shared with `gocore/internal/c4dbridge`. See docs/CONTRACT.md.
 6. Bump the version in all places listed in `HANDOFF.md` → "Version".
 
 ## Checks to run

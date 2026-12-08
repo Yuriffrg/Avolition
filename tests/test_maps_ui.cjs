@@ -207,7 +207,7 @@ async function rename(key,name){const node=page.locator(`#maps-objects-list [dat
  await click(page.locator('#maps-export'));
  await page.waitForFunction(()=>document.querySelector('#maps-status').textContent.startsWith('Map export failed:')
   && !document.querySelector('#maps-export').disabled);
- assert.match(await page.locator('#maps-status').innerText(),/Avolition C4D Bridge/);
+ assert.match(await page.locator('#maps-status').innerText(),/Avolition C4D plugin/);
  const mapJob=await page.evaluate(async()=>await window.pywebview.api.export_map_status());
  assert.equal(mapJob.ok,true);assert.equal(mapJob.data.state,'Failed');assert.equal(mapJob.data.busy,false);
  assert.ok(mapJob.data.id);assert.equal(await page.locator('#maps-export-spinner').isHidden(),true);

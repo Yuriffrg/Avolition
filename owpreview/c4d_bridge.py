@@ -15,11 +15,11 @@ PROTOCOL = 1
 MAX_PAYLOAD = 256 * 1024 * 1024
 MAP_EXPORT_TIMEOUT = 30 * 60
 QUEUE_START_TIMEOUT = 150
-SETUP_MESSAGE = ('C4D export needs Cinema 4D with Octane and the included Avolition C4D Bridge. '
-                 'Copy the Avolition C4D Bridge folder from this download into Cinema 4D\'s '
+SETUP_MESSAGE = ('C4D export needs Cinema 4D with Octane and the included Avolition C4D plugin. '
+                 'Copy the Avolition folder from this download\'s Cinema 4D folder into Cinema 4D\'s '
                  'plugins folder, restart Cinema 4D, then export again. Keep Cinema 4D open.')
-MAP_BRIDGE_MESSAGE = ('Install the bundled Avolition C4D Bridge 0.7.16, replacing the old bridge '
-                      'copy, then restart Cinema 4D with Octane. Keep only one bridge installed.')
+MAP_BRIDGE_MESSAGE = ('Install the bundled Avolition C4D plugin 0.26.0, replacing older Bridge and Stager '
+                      'copies, then restart Cinema 4D with Octane. Keep only one Avolition plugin installed.')
 FEATURE_BRIDGE_MESSAGE = 'This export needs the updated motion clip and map timing support. ' + MAP_BRIDGE_MESSAGE
 
 
@@ -88,7 +88,7 @@ class BridgeClient:
         elif value.get('mapInstances') is True:
             message = f'Cinema 4D connected (bridge {version}). Octane materials and map exports ready.'
         else:
-            message = f'Cinema 4D connected (bridge {version}). Octane materials ready for animations. Update the Avolition C4D Bridge for map exports.'
+            message = f'Cinema 4D connected (bridge {version}). Octane materials ready for animations. Update the Avolition C4D plugin for map exports.'
         return dict(value, connected=True, message=message)
 
     def export(self, payload, destination, texture_folder, timeout=None, *, progress=None):
@@ -105,7 +105,7 @@ class BridgeClient:
                                  ('mapTiming24', 'mapTiming24'), ('sourceLibrary', 'stagerSourceLibrary')):
             if payload.get(flag) and status.get(capability) is not True:
                 if capability == 'stagerSourceLibrary':
-                    raise RuntimeError('Importing unassigned Motion Sources requires the updated Avolition C4D Bridge. '
+                    raise RuntimeError('Importing unassigned Motion Sources requires the updated Avolition C4D plugin. '
                                        + MAP_BRIDGE_MESSAGE)
                 raise RuntimeError(FEATURE_BRIDGE_MESSAGE)
         job = self.root / 'jobs' / uuid.uuid4().hex

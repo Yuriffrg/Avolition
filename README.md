@@ -1,10 +1,12 @@
 # Avolition 0.8.39
 
+**One Cinema 4D plugin.** The Avolition C4D Bridge and Avolition Stager are now a single plugin, **Cinema 4D/Avolition** (0.26.0), with one version and one install. It provides C4D/Octane export, map export and **Create Stager rig**. Remove older **Avolition C4D Bridge** and **Avolition Stager** folders from Cinema 4D's plugin paths before installing it.
+
 **Export Manager** is one panel for creating a Stager rig or exporting a model without animation. Select named animation setups and choose **Create Stager rig…** to import one skinned character with a native Motion Source for every selected setup. Review the destination project, rig type and POV camera. Avolition does not assign roles, require Idle or start a timeline clip; assign Idle, movement and controls in Stager after **Refresh scene**.
 
 **Export model without animation** saves the loaded entity or model in its rest pose, including geometry, joints, skin weights and attachments. It uses the output folder and Bake textures setting in the same panel. No animation setup or clip selection is needed; preview assignments and saved setups stay unchanged. The primary skeleton null is named **Joints** in these static exports too.
 
-New Gameplay3P exports remove empty helper nulls and promote the character model to `Hero_Gameplay3P`, keeping its meshes and attachments. New Motion Systems use a `Joints` owner with Show Motion Clip Ghosts disabled. Install the bundled Bridge 0.7.16 for these native changes. Existing registered rigs keep their hierarchy and custom names on re-import.
+New Gameplay3P exports remove empty helper nulls and promote the character model to `Hero_Gameplay3P`, keeping its meshes and attachments. New Motion Systems use a `Joints` owner with Show Motion Clip Ghosts disabled. Install the bundled Avolition C4D plugin for these native changes. Existing registered rigs keep their hierarchy and custom names on re-import.
 
 Gameplay1P selects first-person arm geometry from its material look and skin influences, preserving attached weapons. The In-place preview option has been removed.
 
@@ -12,7 +14,7 @@ Avolition, previously Whitehound, is a standalone Windows application for export
 
 In **Animation setup**, choose an animation target, select its library clip, and add the named setup to the export list. Simultaneous arms and weapon assignments form one source per setup. Re-import adds new sources to the existing rig and preserves custom names, clips, bindings and assignments. Individual animated-file export remains available through the backend API.
 
-Use Avolition C4D Bridge **0.7.16** and the separately packaged Avolition Stager **0.25.1** for unassigned source imports. Older explicit-role integration requests remain supported. Stager stays independently developed and is not bundled into Avolition.
+Use the bundled Avolition C4D plugin **0.26.0** (export bridge and Stager in one) for unassigned source imports. Older explicit-role integration requests remain supported. The plugin source lives in the separate Stager project and is bundled into Avolition.
 
 Open **Filters** beside the clip search field for the object selector, sorting and visibility options. **Hide unlikely matches** starts enabled. For a Gameplay3P body, it checks the source model, the joints shared with the selected body and the first-frame head or camera position. This keeps body-authored partial clips available and filters out first-person arms or weapon clips that drive only a few shared joints. Uncheck the box to browse everything. Hover a clip's coverage bar to see the reason for an unlikely match.
 
@@ -186,7 +188,7 @@ FBX export is paused in the interface. Its implementation remains in the reviewa
 
 ## Export native C4D with Octane
 
-1. Close Cinema 4D. If an older **Whitehound C4D Bridge** is installed, move its entire folder outside every Cinema 4D plugin search path. Copy **Cinema 4D/Avolition C4D Bridge** from the extracted download into Cinema 4D's `plugins` folder, including `whitehound_c4d`. Keep only one bridge copy installed. It can sit beside the Overwatch Entities plugin.
+1. Close Cinema 4D. Move any older **Whitehound C4D Bridge**, **Avolition C4D Bridge** or **Avolition Stager** folder outside every Cinema 4D plugin search path (keep Stager's `library` subfolder and move it into the new folder). Copy **Cinema 4D/Avolition** from the extracted download into Cinema 4D's `plugins` folder, including `whitehound_c4d`. Keep only one Avolition plugin installed. It can sit beside the Overwatch Entities plugin.
 2. Restart Cinema 4D with Octane installed and enabled. Keep Cinema 4D open.
 3. In Avolition, open the export menu and expand **Export settings** and click **Check connection**.
 4. Load an entity and assign one or more clips in **Animation setup**, enter its nickname, then **Add to export**. Open the export menu, choose the output directory, check the desired entries and click **Export selected**.

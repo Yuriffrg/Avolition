@@ -29,7 +29,7 @@ export function editStagerRig(api, entries) {
   function fail(text) {
     const legacyMissingRig = 'The registered rig or its Motion System target is missing. Restore it before importing.';
     status.textContent = text === legacyMissingRig
-      ? text + ' To repair the links on import, install Avolition C4D Bridge 0.7.16 and Avolition Stager 0.25.1, then restart Cinema 4D.'
+      ? text + ' To repair the links on import, install the Avolition C4D plugin 0.26.0, then restart Cinema 4D.'
       : text;
     status.classList.add('error');
   }

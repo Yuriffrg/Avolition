@@ -23,7 +23,7 @@ func TestAPIOfflineC4DDoesNotPublishEvenIfFBXEnabled(t *testing.T) {
 	a := newAPI(t, Options{DataDir: filepath.Join(base, "profile")})
 	message := failed(t, call(t, a, "export_animation", filepath.Join(root, "Animations/001_Wave.owanimclip"), "Wave", filepath.Join(base, "output"),
 		map[string]any{"enabled": true, "c4dEnabled": true, "entityPath": filepath.Join(root, "Entities/MaterialRobot/MaterialRobot.owentity"), "rootPath": root}))
-	if !strings.Contains(message, "Avolition C4D Bridge") || exists(filepath.Join(base, "output")) {
+	if !strings.Contains(message, "Avolition C4D plugin") || exists(filepath.Join(base, "output")) {
 		t.Fatal(message)
 	}
 }

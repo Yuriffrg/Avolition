@@ -981,7 +981,7 @@ async function checkC4DConnection() {
     const available = result.connected === true && result.octane === true;
     message.textContent = result.message || (available ? 'Cinema 4D and Octane are ready.'
       : result.connected ? 'Cinema 4D is connected, but Octane is not loaded.'
-      : 'Open Cinema 4D with Avolition C4D Bridge installed to connect.');
+      : 'Open Cinema 4D with the Avolition C4D plugin installed to connect.');
     message.classList.add(available ? 'success' : 'error');
   } catch (error) {
     message.textContent = error.message || String(error);

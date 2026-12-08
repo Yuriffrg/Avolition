@@ -1,7 +1,7 @@
 // Package c4dexport is the Go port of owpreview/c4d_export.py: it prepares
 // native Cinema 4D scene data outside Cinema's Python runtime. The payload is
 // JSON consumed by the unchanged Cinema 4D plugin (owpreview/c4d_scene.py,
-// bundled into the Avolition C4D Bridge), so its keys and values follow the
+// bundled into the Avolition C4D plugin), so its keys and values follow the
 // Python dicts exactly.
 //
 // The package also ports the two pure helpers of c4d_scene.py that the

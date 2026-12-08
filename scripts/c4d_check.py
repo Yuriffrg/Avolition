@@ -1,11 +1,10 @@
-"""Headless Cinema 4D check for the Avolition C4D Bridge and Avolition Stager.
+"""Headless Cinema 4D check for the single Avolition plugin (Stager + export bridge).
 
 Run with c4dpy (no Cinema 4D window needed):
-    c4dpy.exe scripts/c4d_check.py [--stager DIR] [--bridge DIR] [--report FILE]
+    c4dpy.exe scripts/c4d_check.py [--plugin DIR] [--report FILE]
 
-Defaults load both plugins from the Cinema 4D 2026 plugins folder when the
-junctions exist there (proving C4D sees the project folders), else from the
-workspace folders. Exit code 0 only when every check passes.
+By default it loads the plugin from Cinema 4D 2026's plugins folder (plugins\\Avolition, a junction to the
+stager project) when present, else from the workspace stager folder. Exit code 0 only when every check passes.
 """
 import argparse
 import json
@@ -19,54 +18,51 @@ from pathlib import Path
 import c4d
 
 HERE = Path(__file__).resolve().parent
-AVOLITION = HERE.parent
-WORKSPACE = AVOLITION.parent
+WORKSPACE = HERE.parent.parent
 PLUGINS = Path(os.environ.get("APPDATA", "")) / "Maxon" / "Maxon Cinema 4D 2026_1ABCDC12" / "plugins"
-
-
-def _default(installed, workspace):
-    return installed if installed.exists() else workspace
+LEGACY = ("Avolition C4D Bridge", "Whitehound C4D Bridge", "Avolition Stager", "Whitehound Camera Studio")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bridge", type=Path,
-                        default=_default(PLUGINS / "Avolition C4D Bridge", AVOLITION / "c4d-plugin" / "Avolition C4D Bridge"))
-    parser.add_argument("--stager", type=Path, default=_default(PLUGINS / "Avolition Stager", WORKSPACE / "stager"))
+    installed = PLUGINS / "Avolition"
+    parser.add_argument("--plugin", type=Path, default=installed if installed.exists() else WORKSPACE / "stager")
     parser.add_argument("--report", type=Path, default=Path(tempfile.gettempdir()) / "avolition-c4d-check.json")
     args = parser.parse_args([a for a in sys.argv[1:] if a])
+    root = str(args.plugin)
 
-    results = []
+    results, state = [], {}
 
     def check(name, fn):
         try:
-            detail = fn()
-            results.append((name, True, detail))
+            results.append((name, True, fn()))
         except Exception:
             results.append((name, False, traceback.format_exc().strip().splitlines()[-1]))
 
-    print("Cinema 4D", c4d.GetC4DVersion(), "| bridge:", args.bridge, "| stager:", args.stager)
-    sys.path.insert(0, str(args.stager))
-    state = {}
+    print("Cinema 4D", c4d.GetC4DVersion(), "| plugin:", root)
+    sys.path.insert(0, root)
+
+    def single_copy():
+        legacy = [name for name in LEGACY if (PLUGINS / name).exists()]
+        assert not legacy, "older plugin folders still on the plugin path: " + ", ".join(legacy)
+        return "no older Bridge/Stager folders in plugins"
 
     def stager_import():
         import whitehound_camera
+        state["version"] = whitehound_camera.__version__
+        return "Avolition {} from {}".format(whitehound_camera.__version__, Path(whitehound_camera.__file__).resolve().parent)
+
+    def export_load():
+        from whitehound_camera import export_bridge
+        export_bridge.load(root)  # exactly what the entry does, minus plugin registration
+        state["caps"] = export_bridge.capabilities()
+        module = sys.modules["whitehound_c4d.c4d_bridge"]
+        assert state["caps"]["bridgeVersion"] == state.get("version"), "bridgeVersion differs from the plugin version"
+        return "export bridge {} serving modules from {}".format(state["caps"]["bridgeVersion"], Path(module.__file__).resolve().parent)
+
+    def export_stager_link():
         from whitehound_camera import registration
-        state["registration"] = registration
-        return "Stager {} from {}".format(whitehound_camera.__version__, Path(whitehound_camera.__file__).resolve().parent)
-
-    def bridge_load():
-        # run_name != '__main__' loads the entry exactly as C4D does, minus plugin registration.
-        entry = runpy.run_path(str(args.bridge / "Avolition C4D Bridge.pyp"), run_name="avolition_bridge_check")
-        caps = entry["capabilities"]()
-        state["caps"] = caps
-        bridge_module = sys.modules["whitehound_c4d.c4d_bridge"]
-        return "Bridge {} serving modules from {}".format(caps["bridgeVersion"], Path(bridge_module.__file__).resolve().parent)
-
-    def bridge_stager_link():
-        # The Bridge advertises stagerSourceLibrary and imports these names from Stager.
-        registration = state["registration"]
-        assert state["caps"]["stagerSourceLibrary"] is True, "Bridge no longer advertises stagerSourceLibrary"
+        assert state["caps"]["stagerSourceLibrary"] is True, "export bridge no longer advertises stagerSourceLibrary"
         assert getattr(registration, "REGISTRATION_SOURCE_LIBRARY_VERSION", 0) >= 1, "Stager lacks source_library registration"
         for name in ("register_rig", "registered_rig"):
             assert callable(getattr(registration, name, None)), "Stager registration lacks " + name
@@ -75,17 +71,18 @@ def main():
         return "register_rig/registered_rig present, source library v{}".format(registration.REGISTRATION_SOURCE_LIBRARY_VERSION)
 
     def stager_native():
-        test = runpy.run_path(str(args.stager / "self_test.py"), run_name="stager_self_test")
+        test = runpy.run_path(str(args.plugin / "self_test.py"), run_name="stager_self_test")
         report = test["run"](report_path=str(args.report), show_dialog=False)
         if report["failed"]:
             raise AssertionError("{} native failures: {}".format(
                 len(report["failed"]), ", ".join(f["name"] for f in report["failed"])))
         return "{} passed, {} skipped".format(len(report["passed"]), len(report["skipped"]))
 
-    check("stager import", stager_import)
-    check("bridge load", bridge_load)
-    if len(state) == 2:
-        check("bridge <-> stager interface", bridge_stager_link)
+    check("single plugin copy", single_copy)
+    check("plugin import", stager_import)
+    check("export bridge load", export_load)
+    if "caps" in state:
+        check("export <-> stager interface", export_stager_link)
     check("stager native self-test", stager_native)
 
     for name, ok, detail in results:
@@ -95,7 +92,7 @@ def main():
     with open(str(args.report) + ".summary.json", "w", encoding="utf-8") as handle:
         json.dump([{"name": n, "ok": o, "detail": d} for n, o, d in results], handle, indent=1)
     # c4dpy maps any sys.exit (even 0) to exit code 1; only a normal return gives 0.
-    if failed or len(results) < 4:
+    if failed or len(results) < 5:
         raise SystemExit("c4d_check failed")
 
 

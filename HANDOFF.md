@@ -1,10 +1,15 @@
-# Unreleased: develop the Bridge in place
+# Unreleased: one Avolition Cinema 4D plugin (Stager 0.26.0)
 
-Cinema 4D can load the Bridge straight from `c4d-plugin/Avolition C4D Bridge` (plugins-folder junction). When no
-`whitehound_c4d` folder sits next to the .pyp, the entry registers a `whitehound_c4d` package whose path is
-`owpreview/`, so edits to `owpreview/c4d_*.py` reach Cinema 4D on restart without bundling. Bundled builds are
-unchanged (they ship `whitehound_c4d/`). No version bump: shipped behaviour is identical. `scripts/check-all.ps1`
-and `scripts/c4d_check.py` (c4dpy) prove both plugins; `docs/CONTRACT.md` describes the Avolition/Stager channels.
+The Avolition C4D Bridge is merged into Avolition Stager: one plugin folder **Avolition**, entry `Avolition.pyp`,
+one version (Stager's `__version__`, reported as `bridgeVersion`; `bridgeName` is `Avolition`). Its source is
+the sibling `../stager` project; `whitehound_camera/export_bridge.py` there registers the export bridge with the
+unchanged ID 1066202606. Export modules stay in `owpreview/c4d_*.py` and are copied in as `whitehound_c4d` by
+`tools/bundle_c4d_plugin.py` (was bundle_c4d_bridge.py; `package_desktop.py --stager` overrides the default
+../stager). In the workspace, Cinema 4D loads `plugins\Avolition` (a junction to ../stager), which serves
+`owpreview/` directly. `c4d-plugin/` is removed. Mailbox, capabilities, IDs and gating are unchanged, so
+running 0.7.x bridges still connect; user messages now name "the Avolition C4D plugin 0.26.0" (Go and Python
+reference identical). The app version is not bumped yet: bump it (HANDOFF "Version") with the next release.
+`scripts/check-all.ps1` and `scripts/c4d_check.py` prove the plugin; `docs/CONTRACT.md` describes the channels.
 
 # Avolition 0.8.39 and C4D Bridge 0.7.16
 

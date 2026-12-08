@@ -45,7 +45,7 @@ const exportCount = async (count) => {
   await page.route('**/api/export_animation', async route=>{
     const args=route.request().postDataJSON();
     requests.push(args);
-    if(rejectExport) return route.fulfill({json:{ok:false,error:'Cinema 4D disconnected. Keep it open with Avolition C4D Bridge installed.'}});
+    if(rejectExport) return route.fulfill({json:{ok:false,error:'Cinema 4D disconnected. Keep it open with Avolition C4D plugin installed.'}});
     const [,nickname,folder,options]=args;
     assert.ok(options.clipEnabled || options.enabled || options.c4dEnabled, 'all-off must not call export API');
     const data={textureCount:options.enabled||options.c4dEnabled?6:0,warnings:[],reused:false};
@@ -61,7 +61,7 @@ const exportCount = async (count) => {
   assert.equal(await page.locator('#export-c4d').isChecked(),true);
   assert.equal(await page.locator('#export-fbx, #fbx-up-axis').count(),0);
   await page.locator('#fbx-options-button').click();
-  assert.match(await page.locator('.c4d-setup').innerText(),/Avolition C4D Bridge/);
+  assert.match(await page.locator('.c4d-setup').innerText(),/Avolition C4D plugin/);
   await page.locator('#check-c4d').click();
   await page.waitForFunction(()=>document.querySelector('#c4d-connection-status').classList.contains('error'));
   assert.match(await page.locator('#c4d-connection-status').innerText(),/not connected/);

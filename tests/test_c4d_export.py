@@ -143,7 +143,7 @@ class C4DExportTests(unittest.TestCase):
     def test_offline_bridge_is_clear_and_creates_no_jobs(self):
         bridge = BridgeClient(self.queue)
         self.assertFalse(bridge.status()['connected'])
-        with self.assertRaisesRegex(RuntimeError, 'Avolition C4D Bridge'):
+        with self.assertRaisesRegex(RuntimeError, 'Avolition C4D plugin'):
             bridge.export({}, self.root/'out.c4d', self.root/'tex')
         self.assertFalse(self.queue.exists())
 
@@ -182,7 +182,7 @@ class C4DExportTests(unittest.TestCase):
         bridge = BridgeClient(self.queue)
         self.assertTrue(bridge.status()['connected'])
         self.assertIn('0.7.2', bridge.status()['message'])
-        with self.assertRaisesRegex(RuntimeError, r'bridge 0\.7\.2.*Avolition C4D Bridge 0\.7\.16'):
+        with self.assertRaisesRegex(RuntimeError, r'bridge 0\.7\.2.*Avolition C4D plugin 0\.26\.0'):
             bridge.export({'mapInstances': True}, self.root/'out.c4d', self.root/'tex')
         self.assertFalse((self.queue/'jobs').exists())
         self.assertFalse((self.root/'out.c4d').exists())
@@ -201,7 +201,7 @@ class C4DExportTests(unittest.TestCase):
                     status[capability] = advertised
                     payload = {flag: True, 'mapInstances': flag == 'mapTiming24'}
                     with patch.object(bridge, 'status', return_value=status):
-                        with self.assertRaisesRegex(RuntimeError, r'updated motion clip and map timing support.*0\.7\.16'):
+                        with self.assertRaisesRegex(RuntimeError, r'updated motion clip and map timing support.*0\.26\.0'):
                             bridge.export(payload, self.root/'out.c4d', self.root/'tex')
                     self.assertFalse((self.queue/'jobs').exists(), 'Reject before writing a request or texture copy.')
                     self.assertFalse((self.root/'out.c4d').exists())
@@ -320,7 +320,7 @@ class C4DExportTests(unittest.TestCase):
             {'enabled':True, 'c4dEnabled':True, 'entityPath':str((root/'Entities/MaterialRobot/MaterialRobot.owentity').resolve()),
              'rootPath':str(root.resolve())})
         self.assertFalse(result['ok'])
-        self.assertIn('Avolition C4D Bridge', result['error'])
+        self.assertIn('Avolition C4D plugin', result['error'])
         self.assertFalse((self.root/'output').exists())
 
 

@@ -317,7 +317,7 @@ async function stopBackend() {
   assert.equal(await page.locator('#stager-root-motion, #stager-root-label').count(), 0);
   await page.locator('#stager-insert').click();
   await page.waitForFunction(() => document.querySelector('#stager-status').classList.contains('error'));
-  assert.match(await page.locator('#stager-status').innerText(), /restore it before importing.*C4D Bridge.*Stager/i);
+  assert.match(await page.locator('#stager-status').innerText(), /restore it before importing.*Avolition C4D plugin 0\.26\.0/i);
   await page.locator('#stager-insert').click();
   await page.waitForFunction(() => !document.querySelector('#stager-rig-dialog').open);
   assert.deepEqual(inserts, [{instance:'test-instance',documentId:'doc-id',kind:'actor',cameraId:'',

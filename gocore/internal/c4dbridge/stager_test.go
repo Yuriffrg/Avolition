@@ -45,7 +45,7 @@ func TestOldBridgeCannotReceiveStagerJobs(t *testing.T) {
 	b := NewClient(queue)
 	b.statusFunc = fakeStatus(true)
 	_, err := b.Export(obj("operation", "stagerDestination"), "", "", ExportOptions{Stager: true})
-	if err == nil || !strings.Contains(err.Error(), "0.7.16") || exists(filepath.Join(queue, "jobs")) {
+	if err == nil || !strings.Contains(err.Error(), "0.26.0") || exists(filepath.Join(queue, "jobs")) {
 		t.Fatal(err)
 	}
 }

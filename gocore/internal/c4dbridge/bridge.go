@@ -36,11 +36,11 @@ const (
 	// DefaultTimeout is the animation export budget (seconds).
 	DefaultTimeout = 150
 
-	SetupMessage = "C4D export needs Cinema 4D with Octane and the included Avolition C4D Bridge. " +
-		"Copy the Avolition C4D Bridge folder from this download into Cinema 4D's " +
+	SetupMessage = "C4D export needs Cinema 4D with Octane and the included Avolition C4D plugin. " +
+		"Copy the Avolition folder from this download's Cinema 4D folder into Cinema 4D's " +
 		"plugins folder, restart Cinema 4D, then export again. Keep Cinema 4D open."
-	MapBridgeMessageText = "Install the bundled Avolition C4D Bridge 0.7.16, replacing the old bridge " +
-		"copy, then restart Cinema 4D with Octane. Keep only one bridge installed."
+	MapBridgeMessageText = "Install the bundled Avolition C4D plugin 0.26.0, replacing older Bridge and Stager " +
+		"copies, then restart Cinema 4D with Octane. Keep only one Avolition plugin installed."
 	FeatureBridgeMessage = "This export needs the updated motion clip and map timing support. " + MapBridgeMessageText
 )
 
@@ -351,7 +351,7 @@ func (c *Client) liveStatus(instanceID string) *Status {
 	case best.maps:
 		message = "Cinema 4D connected (bridge " + version + "). Octane materials and map exports ready."
 	default:
-		message = "Cinema 4D connected (bridge " + version + "). Octane materials ready for animations. Update the Avolition C4D Bridge for map exports."
+		message = "Cinema 4D connected (bridge " + version + "). Octane materials ready for animations. Update the Avolition C4D plugin for map exports."
 	}
 	status.Set("connected", true)
 	status.Set("message", message)
@@ -477,7 +477,7 @@ func (c *Client) Export(payload any, destination, textureFolder string, options 
 		return nil, runtimeError("The reviewed Cinema 4D instance is no longer available. Review the destination again.")
 	}
 	if options.Stager && status.Connected() && !status.isTrue("stagerRig") {
-		return nil, runtimeError("Create Stager rig needs Avolition C4D Bridge 0.7.16 and the Avolition Stager plugin. Open Cinema 4D with both plugins loaded.")
+		return nil, runtimeError("Create Stager rig needs the Avolition C4D plugin 0.26.0. Open Cinema 4D with it loaded.")
 	}
 	if !status.Connected() {
 		return nil, runtimeError(SetupMessage)
@@ -491,7 +491,7 @@ func (c *Client) Export(payload any, destination, textureFolder string, options 
 	for _, capability := range requiredCapabilities(payload) {
 		if !status.isTrue(capability) {
 			if capability == "stagerSourceLibrary" {
-				return nil, runtimeError("Importing unassigned Motion Sources requires the updated Avolition C4D Bridge. " + MapBridgeMessageText)
+				return nil, runtimeError("Importing unassigned Motion Sources requires the updated Avolition C4D plugin. " + MapBridgeMessageText)
 			}
 			return nil, runtimeError(FeatureBridgeMessage)
 		}
