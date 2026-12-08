@@ -20,5 +20,7 @@ venv/
 /outputs/
 /preview-build/
 /.auth/
+/temp/
+/gocore/bin/
 *.exe
 *.zip

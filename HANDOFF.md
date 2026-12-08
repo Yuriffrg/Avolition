@@ -1,3 +1,11 @@
+# Unreleased: develop the Bridge in place
+
+Cinema 4D can load the Bridge straight from `c4d-plugin/Avolition C4D Bridge` (plugins-folder junction). When no
+`whitehound_c4d` folder sits next to the .pyp, the entry registers a `whitehound_c4d` package whose path is
+`owpreview/`, so edits to `owpreview/c4d_*.py` reach Cinema 4D on restart without bundling. Bundled builds are
+unchanged (they ship `whitehound_c4d/`). No version bump: shipped behaviour is identical. `scripts/check-all.ps1`
+and `scripts/c4d_check.py` (c4dpy) prove both plugins; `docs/CONTRACT.md` describes the Avolition/Stager channels.
+
 # Avolition 0.8.39 and C4D Bridge 0.7.16
 
 Export Manager is a single panel: selected named setups, output folder, Bake textures, Export model without animation and primary Create Stager rig. Role/input selectors and per-entry animated-file export are removed from the UI; existing file-export backend APIs remain supported. The renderer sends only selected setup IDs. Go validates shared rig identity and creates sourceLibrary=true requests with unassigned actions; review and transport require stagerSourceLibrary capability.

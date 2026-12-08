@@ -1,0 +1,34 @@
+# Avolition
+
+Desktop exporter (Electron + Go core) that previews game rigs, animations and maps and exports them to
+Cinema 4D/Octane through the bundled Avolition C4D Bridge plugin. Read AGENTS.md (architecture, rules for
+changes) and HANDOFF.md (version history, "Version" lists every place to bump) before non-trivial work.
+
+## Build, run, test
+- Check everything (this is what the verify skill runs): `powershell -ExecutionPolicy Bypass -File scripts\check-all.ps1`
+  (`-Quick` skips `go test`). Covers Go vet/test/build, Node + Python tests here and in ..\stager, the
+  plugins-junction check and the headless c4dpy check (`scripts\c4d_check.py`).
+- Headless C4D check alone: `& "C:\Program Files\Maxon Cinema 4D 2026\c4dpy.exe" scripts\c4d_check.py`
+- Build the portable app: `build.ps1 -ElectronArchive <electron-v44.4.3-win32-x64.zip>` (Go on PATH).
+- Run: ..\app\Avolition.exe is the shipped 0.8.39 build; it is not rebuilt from here automatically.
+- Python: `.venv\` (3.13, numpy 2.3.5, Pillow 12.3.0) for the reference tests and Go oracle tests.
+
+## Layout
+- gocore/ - the shipped backend (owio-core.exe). Behaviour changes go here.
+- web/, desktop/ - renderer and Electron host.
+- owpreview/ - Python reference; `c4d_*.py` are live code inside Cinema 4D (the Bridge).
+- c4d-plugin/Avolition C4D Bridge/ - Bridge entry. Cinema 4D loads it from here through a junction;
+  with no `whitehound_c4d` folder next to the .pyp it serves owpreview/c4d_*.py directly.
+- scripts/ - check-all.ps1, c4d_check.py.
+
+## Connected to
+..\stager (Avolition Stager). Contract: docs/CONTRACT.md. Any change to the mailbox, the Bridge's Stager
+calls or Stager's registration API updates that file and the other side in the same task.
+
+## Gotchas
+- c4dpy turns any sys.exit (even 0) into exit code 1; a c4dpy script signals success by returning normally.
+- `go test -race` needs cgo/gcc on Windows; check-all runs without -race.
+- Go oracle tests (Go vs Python reference) assume Linux paths/errno; check-all skips them on Windows via
+  AVOLITION_PYTHON. Run them under Linux/WSL when touching pycompat, oracle or a ported module.
+- Some Go tests need TEMP on the same drive as the repo; check-all uses temp\go-test.
+- Never commit app\library or app\toolchain content (game exports, official toolchain).
