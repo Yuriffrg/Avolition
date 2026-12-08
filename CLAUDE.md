@@ -10,7 +10,9 @@ changes) and HANDOFF.md (version history, "Version" lists every place to bump) b
   plugin junction check and the headless c4dpy check (`scripts\c4d_check.py`).
 - Headless C4D check alone: `& "C:\Program Files\Maxon Cinema 4D 2026\c4dpy.exe" scripts\c4d_check.py`
 - Build the portable app: `build.ps1 -ElectronArchive <electron-v44.4.3-win32-x64.zip>` (Go on PATH).
-- Run: ..\app\Avolition.exe is the shipped 0.8.39 build; it is not rebuilt from here automatically.
+- Update the installed tool: `powershell -ExecutionPolicy Bypass -File scripts\deploy-app.ps1` refreshes ..\app
+  (code, web UI, Go core, docs, source copy, Cinema 4D\Avolition plugin) via tools\update_app.py after
+  check-all passes; previous files go to ..\_attic\app-previous. Run: ..\app\Avolition.exe.
 - Python: `.venv\` (3.13, numpy 2.3.5, Pillow 12.3.0) for the reference tests and Go oracle tests.
 
 ## Layout

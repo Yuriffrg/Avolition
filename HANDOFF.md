@@ -1,4 +1,17 @@
-# Unreleased: one Avolition Cinema 4D plugin (Stager 0.26.0)
+# Avolition 0.8.40 and the Avolition C4D plugin 0.26.0
+
+Octane (`owpreview/c4d_octane.py`): Compatibility mode 2644 = 16000401 ("2027.1"); channel switches follow the
+material: Specular always on, Albedo/Metallic/Roughness on when a texture or a game value feeds them, Normal,
+Opacity and Emission as before, and the 13 channels the importer never fills (Anisotropy, Sheen, Coating, Film,
+Bump, Displacement, Dispersion, IOR, Transmission, Medium, Material layer, Round edges, Common) off. Parameter IDs
+were read from Octane in c4dpy. UV1 image textures no longer get a Projection node (Octane samples UV 1 by
+default); UV2/UV3 keep their Mesh UV projection. Static scenes (`lastFrame == 0`) get a 0..3 s project/preview
+range (`STATIC_SECONDS`, 72 F at 24 FPS) instead of one frame. Header LOCAL PREVIEW text and the status/scene
+dots are removed. `tools/update_app.py` + `scripts/deploy-app.ps1` refresh an installed portable folder from
+source (shares `write_app_payload` with package_desktop.py); Avolition.exe's file properties still say 0.8.39
+until a full build re-stamps them.
+
+# One Avolition Cinema 4D plugin (Stager 0.26.0)
 
 The Avolition C4D Bridge is merged into Avolition Stager: one plugin folder **Avolition**, entry `Avolition.pyp`,
 one version (Stager's `__version__`, reported as `bridgeVersion`; `bridgeName` is `Avolition`). Its source is
@@ -8,7 +21,7 @@ unchanged ID 1066202606. Export modules stay in `owpreview/c4d_*.py` and are cop
 ../stager). In the workspace, Cinema 4D loads `plugins\Avolition` (a junction to ../stager), which serves
 `owpreview/` directly. `c4d-plugin/` is removed. Mailbox, capabilities, IDs and gating are unchanged, so
 running 0.7.x bridges still connect; user messages now name "the Avolition C4D plugin 0.26.0" (Go and Python
-reference identical). The app version is not bumped yet: bump it (HANDOFF "Version") with the next release.
+reference identical).
 `scripts/check-all.ps1` and `scripts/c4d_check.py` prove the plugin; `docs/CONTRACT.md` describes the channels.
 
 # Avolition 0.8.39 and C4D Bridge 0.7.16

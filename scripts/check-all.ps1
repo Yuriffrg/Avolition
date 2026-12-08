@@ -43,6 +43,7 @@ if (-not $Quick) {
         $env:TMP = $GoTemp; $env:TEMP = $GoTemp
         go test -short ./...; $code = $LASTEXITCODE
         $env:TMP, $env:TEMP = $savedTmp, $savedTemp
+        Remove-Item -Recurse -Force $GoTemp -ErrorAction SilentlyContinue
         $global:LASTEXITCODE = $code
     }
 }

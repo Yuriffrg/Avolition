@@ -1,4 +1,6 @@
-# Avolition 0.8.39
+# Avolition 0.8.40
+
+**New in 0.8.40.** Imported Octane materials use Compatibility mode **2027.1** and only enable the channels that carry a texture or a value from the game material (Specular always stays on; it drives the shininess). Textures on the first UV set no longer get a Projection node. Static map and model scenes open with a 3-second timeline (0 to 72 F at 24 FPS). The header's LOCAL PREVIEW label and the status dots are gone.
 
 **One Cinema 4D plugin.** The Avolition C4D Bridge and Avolition Stager are now a single plugin, **Cinema 4D/Avolition** (0.26.0), with one version and one install. It provides C4D/Octane export, map export and **Create Stager rig**. Remove older **Avolition C4D Bridge** and **Avolition Stager** folders from Cinema 4D's plugin paths before installing it.
 

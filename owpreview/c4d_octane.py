@@ -22,6 +22,13 @@ EMISSION_PLUGIN = 1029642
 RGB_PLUGIN = 1029504
 MULTIPLY_PLUGIN = 1029516
 UNIVERSAL_TYPE = 2516
+COMPATIBILITY_2027_1 = 16000401  # Octane's "2027.1" Compatibility mode entry.
+# Channels the importer never fills. New Universal materials enable all of them; turn them off so only
+# channels that carry the game material's textures or values stay checked.
+UNUSED_CHANNELS = ('OCT_MAT_USE_ANISOTROPY', 'OCT_MAT_USE_SHEEN', 'OCT_MAT_USE_COATING', 'OCT_MAT_USE_FILM',
+                   'OCT_MAT_USE_BUMP', 'OCT_MAT_USE_DISPLACEMENT', 'OCT_MAT_USE_DISPERSION', 'OCT_MAT_USE_INDEX',
+                   'OCT_MAT_USE_TRANSMISSION', 'OCT_MAT_USE_MEDIUM', 'OCT_MAT_USE_MATERIAL_LAYER',
+                   'OCT_MAT_USE_ROUND_EDGES', 'OCT_MAT_USE_COMMON')
 
 # Public Octane resource IDs. Prefer the installed plugin's exported symbols;
 # the fallbacks also work when c4dpy has not exposed those names on c4d yet.
@@ -40,7 +47,12 @@ PARAMETERS = {
     'OCT_MAT_USE_NORMAL': 2570, 'OCT_MAT_USE_OPACITY': 2571,
     'OCT_MAT_USE_EMISSION': 2575, 'OCT_MAT_BRDF_MODEL': 2585,
     'OCT_MAT_METALLIC_MODE': 2606, 'OCT_DIELECTRIC_INDEX': 2612,
-    'OCT_MATERIAL_SMOOTH': 2559,
+    'OCT_MATERIAL_SMOOTH': 2559, 'OCT_MAT_COMPATIBILITY_MODE': 2644,
+    'OCT_MAT_USE_ANISOTROPY': 2597, 'OCT_MAT_USE_SHEEN': 2604, 'OCT_MAT_USE_COATING': 2614,
+    'OCT_MAT_USE_FILM': 2567, 'OCT_MAT_USE_BUMP': 2569, 'OCT_MAT_USE_DISPLACEMENT': 2578,
+    'OCT_MAT_USE_DISPERSION': 2572, 'OCT_MAT_USE_INDEX': 2573, 'OCT_MAT_USE_TRANSMISSION': 2574,
+    'OCT_MAT_USE_MEDIUM': 2576, 'OCT_MAT_USE_MATERIAL_LAYER': 2629, 'OCT_MAT_USE_ROUND_EDGES': 2631,
+    'OCT_MAT_USE_COMMON': 2584,
     'IMAGETEXTURE_FILE': 1100, 'IMAGETEXTURE_GAMMA': 1102,
     'IMAGETEXTURE_POWER_FLOAT': 1109, 'IMAGETEXTURE_MODE': 1105,
     'IMAGETEX_COLOR_SPACE': 1118, 'IMAGETEXTURE_PROJECTION_LINK': 1111,
@@ -160,10 +172,13 @@ class _Builder:
         self.set(shader, 'IMAGETEXTURE_MODE', 0 if color_role or role == 'normal' else 1)
         self.set(shader, 'IMAGETEX_BORDER_MODE', 0)
         self.set(shader, 'IMAGETEX_BORDER_MODE_V', 0)
-        projection = self.shader(PROJECTION_PLUGIN, f'{role} · UV{uv + 1}')
-        self.set(projection, 'TEX_PROJECTION_TYPE', 2)  # Mesh UV.
-        self.set(projection, 'UVW_SET', uv + 1)  # Octane uses one-based UV indices.
-        self.set(shader, 'IMAGETEXTURE_PROJECTION_LINK', projection)
+        if uv:
+            # An image texture without a projection already samples mesh UV set 1, so only
+            # the second and third UV sets need an explicit Mesh UV projection.
+            projection = self.shader(PROJECTION_PLUGIN, f'{role} · UV{uv + 1}')
+            self.set(projection, 'TEX_PROJECTION_TYPE', 2)  # Mesh UV.
+            self.set(projection, 'UVW_SET', uv + 1)  # Octane uses one-based UV indices.
+            self.set(shader, 'IMAGETEXTURE_PROJECTION_LINK', projection)
         if repeat != [1., 1.]:
             transform = self.shader(TRANSFORM_PLUGIN, f'{role} · repeat')
             self.set(transform, 'TRANSFORM_TYPE', 0)  # 2D transformation.
@@ -192,18 +207,26 @@ def create_octane_material(doc, descriptor, name=None, *, texture_root=None, war
     put = lambda key, value: builder.set(material, key, value)
     maps = descriptor.get('maps', {})
     put('OCT_MATERIAL_TYPE', UNIVERSAL_TYPE)
+    put('OCT_MAT_COMPATIBILITY_MODE', COMPATIBILITY_2027_1)
     put('OCT_MATERIAL_SMOOTH', True)
     put('OCT_MAT_BRDF_MODEL', 2)  # GGX.
     put('OCT_MAT_METALLIC_MODE', 0)  # Artistic metal / standard metallic workflow.
     put('OCT_DIELECTRIC_INDEX', 1.5)
     put('OCT_MATERIAL_SPECULAR_COLOR', api.Vector(1., 1., 1.))
     put('OCT_MATERIAL_SPECULAR_FLOAT', 1.)
-    for key in ('OCT_MAT_USE_COLOR', 'OCT_MAT_USE_SPECULAR', 'OCT_MAT_USE_SPECULAR_MAP', 'OCT_MAT_USE_ROUGHNESS'): put(key, True)
+    # A channel stays enabled when it carries a texture or a value from the game material. Specular is
+    # always left on: it drives the shininess. Everything the importer never fills is switched off.
+    metalness = _number(descriptor.get('metalness'), 0., high=1.)
+    put('OCT_MAT_USE_SPECULAR', True)
+    put('OCT_MAT_USE_COLOR', 'baseColor' in maps or 'ao' in maps or descriptor.get('baseColor') is not None)
+    put('OCT_MAT_USE_SPECULAR_MAP', 'metalness' in maps or metalness > 0.)
+    put('OCT_MAT_USE_ROUGHNESS', 'roughness' in maps or descriptor.get('roughness') is not None)
+    for key in UNUSED_CHANNELS: put(key, False)
     color = _color(descriptor.get('baseColor'), (.62, .62, .62))
     put('OCT_MATERIAL_DIFFUSE_COLOR', api.Vector(*color))
     put('OCT_MATERIAL_DIFFUSE_FLOAT', 1.)
     put('OCT_MATERIAL_ROUGHNESS_FLOAT', _number(descriptor.get('roughness'), .65, high=1.))
-    put('OCT_MAT_SPECULAR_MAP_FLOAT', _number(descriptor.get('metalness'), 0., high=1.))
+    put('OCT_MAT_SPECULAR_MAP_FLOAT', metalness)
     opacity = _number(descriptor.get('opacity'), 1., high=1.)
     put('OCT_MATERIAL_OPACITY_FLOAT', opacity)
     base = builder.image('baseColor', maps['baseColor']) if 'baseColor' in maps else None

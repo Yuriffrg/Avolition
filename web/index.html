@@ -32,7 +32,7 @@
         <button id="tab-maps" type="button" role="tab" aria-selected="false" aria-controls="workflow-maps" data-workflow="maps" tabindex="-1">Maps</button>
         <button id="tab-toolchain" type="button" role="tab" aria-selected="false" aria-controls="workflow-toolchain" data-workflow="toolchain" tabindex="-1">Toolchain</button>
       </nav>
-      <div class="header-actions"><div class="local-badge"><span class="status-dot"></span>LOCAL PREVIEW <span class="version">v0.8.39</span></div><button id="close-app" class="button secondary small" hidden>Close app</button></div>
+      <div class="header-actions"><div class="local-badge"><span class="version">v0.8.40</span></div><button id="close-app" class="button secondary small" hidden>Close app</button></div>
     </header>
 
     <section id="toolchain-directories" class="workflow-directories" aria-label="Toolchain export directories" hidden>
@@ -84,7 +84,7 @@
         </div>
         <div class="viewport-wrap">
           <canvas id="viewport" aria-label="Interactive 3D preview. Hold 1 and drag to pan, 2 to zoom, or 3 to orbit." tabindex="0"></canvas>
-          <div class="viewport-top"><div class="scene-label"><span class="scene-dot"></span><span id="scene-name">NO ENTITY LOADED</span></div><div class="viewport-actions"><span id="polygon-count" class="polygon-count glass" hidden>Polygons: 0</span><button id="frame-model" class="icon-button glass" title="Frame model (F)" aria-label="Frame model"><svg class="icon"><use href="#i-fit"/></svg></button></div></div>
+          <div class="viewport-top"><div class="scene-label"><span id="scene-name">NO ENTITY LOADED</span></div><div class="viewport-actions"><span id="polygon-count" class="polygon-count glass" hidden>Polygons: 0</span><button id="frame-model" class="icon-button glass" title="Frame model (F)" aria-label="Frame model"><svg class="icon"><use href="#i-fit"/></svg></button></div></div>
           <div id="viewport-empty" class="viewport-empty"><h2 id="viewport-error-title" hidden></h2><p>Load an entity, then click any animation<br>to preview it here.</p></div>
           <div id="viewport-loading" class="viewport-loading" hidden><span class="spinner"></span><span id="loading-label">Loading entity…</span></div>
           <div class="viewport-bottom"><span id="mesh-stats">Neutral mesh preview</span></div>
@@ -159,7 +159,7 @@
         </aside>
         <section class="preview-panel" aria-label="Map preview">
           <div class="viewport-wrap"><canvas id="maps-viewport" tabindex="0" aria-label="Interactive map preview. Hold 1 to pan, 2 to zoom, 3 to orbit."></canvas>
-            <div class="viewport-top"><div class="scene-label"><span class="scene-dot"></span><span id="maps-scene-name">No map loaded</span></div><div class="viewport-actions"><span id="maps-polygon-count" class="polygon-count glass" hidden>Polygons: 0</span><button id="maps-frame" class="icon-button glass" type="button" aria-label="Frame map" title="Frame map (F). Shift-click or Shift+F includes distant scenery."><svg class="icon"><use href="#i-fit"/></svg></button></div></div>
+            <div class="viewport-top"><div class="scene-label"><span id="maps-scene-name">No map loaded</span></div><div class="viewport-actions"><span id="maps-polygon-count" class="polygon-count glass" hidden>Polygons: 0</span><button id="maps-frame" class="icon-button glass" type="button" aria-label="Frame map" title="Frame map (F). Shift-click or Shift+F includes distant scenery."><svg class="icon"><use href="#i-fit"/></svg></button></div></div>
             <div id="maps-empty" class="viewport-empty"><p id="maps-empty-message">Select an exported map from the library.<br>Extract maps from the Toolchain tab.</p></div>
             <div id="maps-loading" class="viewport-loading" hidden><span class="spinner"></span><span id="maps-loading-label">Loading map…</span></div>
             <div class="viewport-bottom"><span id="maps-mesh-stats">Static map preview</span></div>
@@ -224,7 +224,7 @@
         <details id="toolchain-log-panel" class="toolchain-log-panel"><summary>Export log <span id="toolchain-log-count"></span></summary><pre id="toolchain-log" tabindex="0" aria-label="Toolchain process output"></pre></details>
       </section>
     </section>
-    <footer class="status-bar" aria-live="polite"><span id="status-indicator" class="status-dot"></span><span id="status-text">Connecting to the local application…</span></footer>
+    <footer class="status-bar" aria-live="polite"><span id="status-text">Connecting to the local application…</span></footer>
   </div>
   <dialog id="export-menu" class="export-menu export-studio" aria-labelledby="export-menu-title">
     <div class="export-menu-heading"><h2 id="export-menu-title">Export Manager</h2><button id="close-export-menu" class="icon-button" type="button" aria-label="Close Export Manager"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>

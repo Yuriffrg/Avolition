@@ -442,13 +442,13 @@ class NativeSceneTests(unittest.TestCase):
             report=build_scene(payload,Path(temp)/'scene.c4d')
         self.assertFalse(any('animated scale was omitted' in warning for warning in report['warnings']))
 
-    def test_static_map_range_starts_at_zero_and_has_one_frame(self):
+    def test_static_map_range_starts_at_zero_and_lasts_72_frames(self):
         api,payload=make_api(),fixture()
         payload['animation']={'fps':24,'lastFrame':0,'tracks':[]}
         with tempfile.TemporaryDirectory() as temp,patch.dict(sys.modules,{'c4d':api,'c4d.modules':api.modules}):
             report=build_scene(payload,Path(temp)/'map.c4d')
-        self.assertEqual(report['timeline'],dict(fps=24,minimum=0,maximum=1/24,
-                                               previewMinimum=0,previewMaximum=1/24,current=0))
+        self.assertEqual(report['timeline'],dict(fps=24,minimum=0,maximum=72/24,
+                                               previewMinimum=0,previewMaximum=72/24,current=0))
         self.assertNotIn('motionClipCount',report)
 
     def test_reopened_scene_must_keep_project_timing(self):

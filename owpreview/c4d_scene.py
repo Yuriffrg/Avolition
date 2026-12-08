@@ -14,6 +14,9 @@ from pathlib import Path
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 
+STATIC_SECONDS = 3  # timeline length of a static export
+
+
 def _matrix_values(values, label='transform'):
     """Validate TRS representability before Cinema 4D can discard shear."""
     if len(values) != 16:
@@ -445,9 +448,9 @@ def _build_detached(payload, destination, consume=None):
         doc.SetDocumentPath(str(destination.parent))
         display_fps = max(1, round(fps))
         doc.SetFps(display_fps)
-        # C4D requires a non-empty project range: setting 0..0 moves the
-        # minimum to -1 frame. Static maps use exactly one frame, starting at 0.
-        end = _frame_time(c4d, last, fps) if last else c4d.BaseTime(1, display_fps)
+        # Static scenes (maps, models without animation) get a 3-second project
+        # and preview range starting at 0: 72 F at the maps' 24 FPS.
+        end = _frame_time(c4d, last, fps) if last else c4d.BaseTime(STATIC_SECONDS * display_fps, display_fps)
         doc.SetMinTime(c4d.BaseTime(0))
         doc.SetMaxTime(end)
         doc.SetLoopMinTime(c4d.BaseTime(0))

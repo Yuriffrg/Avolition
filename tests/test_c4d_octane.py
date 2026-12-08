@@ -61,7 +61,14 @@ class OctaneMaterialTests(unittest.TestCase):
             self.assertEqual(get(node, 'IMAGETEX_COLOR_SPACE'), 1 if color else 0)
             self.assertEqual(get(node, 'IMAGETEXTURE_GAMMA'), 2.2 if color else 1.)
             self.assertEqual(get(node, 'IMAGETEXTURE_MODE'), 0 if color or role == 'normal' else 1)
-            self.assertEqual(get(get(node, 'IMAGETEXTURE_PROJECTION_LINK'), 'UVW_SET'), 1)
+            self.assertNotIn(PARAMETERS['IMAGETEXTURE_PROJECTION_LINK'], node.values)  # UV1 needs no projection.
+        self.assertFalse([node for node in material.shaders if node.plugin == PROJECTION_PLUGIN])
+        self.assertEqual(get(material, 'OCT_MAT_COMPATIBILITY_MODE'), 16000401)
+        for channel in ('COLOR', 'SPECULAR', 'SPECULAR_MAP', 'ROUGHNESS', 'NORMAL', 'OPACITY', 'EMISSION'):
+            self.assertIs(get(material, 'OCT_MAT_USE_' + channel), True, channel)
+        for channel in ('ANISOTROPY', 'SHEEN', 'COATING', 'FILM', 'BUMP', 'DISPLACEMENT', 'DISPERSION', 'INDEX',
+                        'TRANSMISSION', 'MEDIUM', 'MATERIAL_LAYER', 'ROUND_EDGES', 'COMMON'):
+            self.assertIs(get(material, 'OCT_MAT_USE_' + channel), False, channel)
         self.assertIs(get(material, 'OCT_MAT_SPECULAR_MAP_LINK'), images['metalness'])
         self.assertIs(get(material, 'OCT_MATERIAL_NORMAL_LINK'), images['normal'])
         self.assertEqual(get(images['alpha'], 'IMAGETEXTURE_POWER_FLOAT'), .6)
@@ -91,8 +98,19 @@ class OctaneMaterialTests(unittest.TestCase):
         multiply = get(material, 'OCT_MATERIAL_DIFFUSE_LINK')
         self.assertEqual(multiply.plugin, MULTIPLY_PLUGIN)
         base, ao = get(multiply, 'MULTIPLY_TEXTURE1'), get(multiply, 'MULTIPLY_TEXTURE2')
-        self.assertEqual(get(get(base, 'IMAGETEXTURE_PROJECTION_LINK'), 'UVW_SET'), 1)
+        self.assertNotIn(PARAMETERS['IMAGETEXTURE_PROJECTION_LINK'], base.values)
         self.assertEqual(get(get(ao, 'IMAGETEXTURE_PROJECTION_LINK'), 'UVW_SET'), 2)
+
+    def test_channels_without_texture_or_value_are_unchecked_but_specular_stays(self):
+        material = create_octane_material(Document(), {'name': 'Bare', 'maps': {}}, c4d_module=api())
+        self.assertIs(get(material, 'OCT_MAT_USE_SPECULAR'), True)
+        for channel in ('COLOR', 'SPECULAR_MAP', 'ROUGHNESS', 'NORMAL', 'OPACITY', 'EMISSION', 'BUMP', 'COMMON'):
+            self.assertIs(get(material, 'OCT_MAT_USE_' + channel), False, channel)
+        self.assertEqual(get(material, 'OCT_MAT_COMPATIBILITY_MODE'), 16000401)
+        valued = create_octane_material(Document(), {'name': 'Valued', 'baseColor': [.2, .3, .4], 'roughness': .4,
+                                                     'metalness': .5, 'maps': {}}, c4d_module=api())
+        for channel in ('COLOR', 'SPECULAR_MAP', 'ROUGHNESS'):
+            self.assertIs(get(valued, 'OCT_MAT_USE_' + channel), True, channel)
 
     def test_unbaked_emission_mask_does_not_become_white_emission(self):
         warnings = []
