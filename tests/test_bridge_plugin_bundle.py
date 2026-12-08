@@ -92,6 +92,21 @@ class BridgePluginBundleTests(unittest.TestCase):
         self.assertEqual(services[0].capabilities(), expected)
         self.assertEqual(stdout, '')
 
+    def test_source_entry_serves_owpreview_modules_without_bundling(self):
+        registrations = []
+        fake = SimpleNamespace(GetC4DVersion=lambda: 2026302, MSG_TIMER=100, PLUGINTYPE_MATERIAL=3,
+            plugins=SimpleNamespace(MessageData=object, FindPlugin=lambda *args: None,
+                                    RegisterMessagePlugin=lambda *args: registrations.append(args) or True))
+        entry_path = SOURCE / 'c4d-plugin' / 'Avolition C4D Bridge' / 'Avolition C4D Bridge.pyp'
+        self.assertFalse((entry_path.parent / 'whitehound_c4d').exists())
+        with patch.dict(sys.modules, {'c4d': fake}), patch.object(sys, 'path', list(sys.path)):
+            for key in [k for k in sys.modules if k == 'whitehound_c4d' or k.startswith('whitehound_c4d.')]:
+                del sys.modules[key]
+            runpy.run_path(str(entry_path), run_name='__main__')
+            bridge = sys.modules['whitehound_c4d.c4d_bridge']
+        self.assertEqual(Path(bridge.__file__).resolve(), (SOURCE / 'owpreview' / 'c4d_bridge.py').resolve())
+        self.assertEqual(registrations[0][0], PLUGIN_ID)
+
     def test_missing_octane_is_not_misreported(self):
         _output, entry, _registration, _services, _stdout = self.load_entry(octane=False)
         self.assertFalse(entry['capabilities']()['octane'])

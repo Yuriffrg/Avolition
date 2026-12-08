@@ -4,6 +4,15 @@ import sys
 import c4d
 
 sys.path.insert(0, os.path.dirname(__file__))
+if not os.path.isdir(os.path.join(os.path.dirname(__file__), 'whitehound_c4d')):
+    # Source checkout (loaded through a plugins-folder junction): the bundle step
+    # has not copied owpreview/c4d_*.py here, so serve them from owpreview directly.
+    # realpath resolves the junction so ../../owpreview points into the repo.
+    import types
+    _package = types.ModuleType('whitehound_c4d')
+    _package.__path__ = [os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.realpath(__file__)))), 'owpreview')]
+    sys.modules['whitehound_c4d'] = _package
 from whitehound_c4d.c4d_bridge import BridgeService
 from whitehound_c4d.c4d_stager import dispatch
 
