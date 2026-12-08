@@ -144,6 +144,10 @@ class MaterialResolver:
         normalized = []
         for candidate in candidates:
             try:
+                # Python 3.13+ on Windows resolves an embedded NUL instead of raising;
+                # reject it explicitly so every version matches the Go core.
+                if '\0' in str(candidate):
+                    raise ValueError('embedded null character in path')
                 candidate = candidate.resolve()
             except (OSError, ValueError):
                 self.warn(f'{owner.name}: invalid referenced path was skipped.')
