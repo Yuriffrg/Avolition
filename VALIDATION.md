@@ -1,3 +1,42 @@
+# Avolition 0.8.39 and C4D Bridge 0.7.16
+
+The packaged Electron app, compiled Go core and packaged native bridge imported three real Widowmaker Gameplay3P locomotion setups without an Idle or role selection. The detached destination contained one skinned character (nine meshes), Joints, three correctly named native Motion Sources and no automatic timeline clip. Re-import added no duplicate sources or geometry. The same unified panel exported a model-only file without changing the selected setups. Packaged desktop and animation-setup regression suites passed with private profiles.
+
+Native Actor and POV library tests exercised five and four real Motion Sources respectively, using the separately packaged Stager 0.25.1 source-library extension. Verified one rig, resolved skin links, original source ranges/key counts, zero scale keys, and no automatically created bindings or role assignments. One-step Undo, Redo recovery, adding another source, native save/reopen and duplicate-free re-import all passed. Artist-created editable Motion Clips, custom names, role assignments and input bindings survived. Detached documents retained frame 42 and 24 FPS. POV retained Clavicle_L/R under Joints and local Y=0 at frame zero. No open editor document was used.
+
+Static Gameplay3P and Gameplay1P exports reopened with primary Joints, nine/five skinned meshes, no animation tracks, Motion Sources or Motion System tags, and unchanged rest transforms, geometry and weights against 0.8.38. The packaged P3 file passed the same checks. Legacy POV arms-only and combined Reload exports retained one named source and clip, source 30 FPS and frames 0–1/0–49, ghosts off, zero scale keys and both clavicles starting at Y=0. Every frame and skin matched the 0.8.37 baseline.
+
+550 Python tests and 29 Node tests pass. Go vet ./... and the API, bridge, C4D export and protocol suites pass. Separate Stager checks passed 264 host-independent Python tests and native source-library/legacy-registration contracts. Incomplete Actors remain selectable in Actor setup and cannot perform until Idle is assigned. Recording and take sending were not rerun for this registration/UI-only change; their implementation is unchanged.
+
+# Avolition 0.8.38
+
+The packaged Electron app exported real Widowmaker Gameplay3P and Gameplay1P using Export model without animation through the packaged Go core and unchanged Bridge 0.7.15, with an empty animation queue. The POV export had a preview animation assigned and Include mesh unchecked; the resulting file still contained the complete POV model at rest. Preview assignment text and the persisted empty queue were unchanged. No user catalog or active Cinema scene was modified by QA; native work ran in a separate Cinema 4D process.
+
+Reopened both saved native documents and verified zero object animation tracks, zero Motion Sources and zero Motion System tags. Gameplay3P retains 9 meshes/skins and 9 materials under Widowmaker_Gameplay3P, including its attached weapon; empty helper cleanup remains in effect. Gameplay1P retains 5 meshes/skins and 6 materials under Widowmaker with Joints, direct Clavicle_L/R and both starting Y=0. All skin links resolve, and object transforms remain identical at frames 0 and 10.
+
+541 Python tests and 29 Node tests pass. The Go api, c4dexport and protocol packages and go vet ./... pass. New API regressions cover no animation reads, unchanged saved setups, direct models, material/name settings, safe filename collision suffixes, failed-export cleanup and invalid input. Renderer regression covers disabled/no-model state, empty queue, assigned preview, forced mesh inclusion, busy/close protection and short success text with optional warnings.
+
+# Avolition 0.8.37 and C4D Bridge 0.7.15
+
+Native Cinema 4D 2026.3.2/Octane tests ran in a separate process, leaving the open editor document untouched. Real Widowmaker Gameplay3P cinematic1 exported to Widowmaker_Gameplay3P with direct Joints and meshes, removing the empty entity helpers. All 301 frames at 60 FPS matched 0.8.36 by retained object identity. All mesh points, polygons, skin weights and joint links matched; attached weapon geometry remained. Reopened the saved file and repeated every-frame and weight comparisons. Show Motion Clip Ghosts was false before and after reopening.
+
+Repeated those comparisons and reopen checks on real Widowmaker POV arms-only (2 frames), combined arms/weapon Reload (50 frames), and Juno POV ECCF (20 frames). All retained previous poses/geometry/weights, exactly one named source and clip, Joints, zero scale keys, each clavicle's starting local Y=0 and ghosts disabled. Gameplay1P naming and cleanup are unchanged.
+
+Created a five-source Actor library (Idle, Forward, Left, Right, Death) through the native Stager registration path using the separately installed Stager 0.22.0. Verified one clean root, Joints, actual source assignments, single-step Undo, Redo/re-import recovery, save/reopen and duplicate-free re-import after custom root/target renames. Detached destination stayed at frame 42, 24 FPS. No Stager files changed. This release did not repeat driving/recording; this change affects exported hierarchy and defaults.
+
+The packaged Electron app exported a private copy of the user's current Gameplay3P_cinematic2 setup through its packaged Go core and Bridge 0.7.15: 1 completed, native save/reopen verified, one cinematic2 source and clip, frames 0–300 at 60 FPS. The user's catalog and scene were not modified by QA.
+
+534 Python tests and 29 Node tests pass, as do Go vet and the api, c4dbridge, c4dexport, formats and mapexport package tests. Added hierarchy tests cover retained sibling transforms, meaningful tagged/animated helpers, shear fallback, scope isolation and Stager action-only ID parity. Motion tests cover nested weapons, disjoint skeletons and persistence of the ghost setting.
+
+# Avolition 0.8.36
+
+Packaged Electron loaded real Juno Gameplay1P with 8 meshes, 12,408 vertices and 19,700 triangles in the main viewport and Browse models. Clip F480 loaded and the In-place control was absent. Juno and Widowmaker Gameplay3P responses matched 0.8.35 exactly. Source geometry tests cover mixed components, missing material files, unreadable looks, P3/direct-model exclusion, exact retained attributes and persisted source mesh names.
+
+Using a detached Cinema 4D process, the saved Juno model setup (F480, frames 0-28) and animated Juno ECCF (frames 0-19) exported and reopened at 30 FPS. Each contained one named source and clip, the Joints target with direct Clavicle_L/Clavicle_R children, original skin influences, zero scale keys, and local clavicle Y=0 at frame zero. Native verification checked skin deformation before/after hierarchy cleanup and the expected origin shift. Real Widowmaker arms-only and combined Reload exports also reopened with the same invariants and their source timing. The user's open Cinema document was not used by these tests.
+
+Juno F6C3 remains unsupported due to nonuniform shear on a retained arm joint. A separate valid animated clip ECCF was used as a regression fixture without changing the user's saved setup.
+
+All 525 Python tests and 29 Node test entries passed, along with Go vet and the formats, materials, objectnames, API, C4D export, bridge and protocol packages.
 # Avolition 0.8.35 and C4D Bridge 0.7.14
 
 The real saved Gameplay3P cinematic1 setup uses Widowmaker clip 00000000F36D at 60 FPS, frames 0 through 300. The original timing spline produced up to 0.03343 degrees of world-axis rotation error and 0.01588 cm of position drift across all 301 frames. Explicit linear timing reduced those maxima to 0.00000171 degrees and 0.00000313 cm. The exported file reopened successfully with one cinematic1 source and clip, 9 skins, and the original 60 FPS range. Original strict pose validation passed.

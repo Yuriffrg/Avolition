@@ -1,11 +1,18 @@
-# Avolition 0.8.35
+# Avolition 0.8.39
 
+**Export Manager** is one panel for creating a Stager rig or exporting a model without animation. Select named animation setups and choose **Create Stager rig…** to import one skinned character with a native Motion Source for every selected setup. Review the destination project, rig type and POV camera. Avolition does not assign roles, require Idle or start a timeline clip; assign Idle, movement and controls in Stager after **Refresh scene**.
+
+**Export model without animation** saves the loaded entity or model in its rest pose, including geometry, joints, skin weights and attachments. It uses the output folder and Bake textures setting in the same panel. No animation setup or clip selection is needed; preview assignments and saved setups stay unchanged. The primary skeleton null is named **Joints** in these static exports too.
+
+New Gameplay3P exports remove empty helper nulls and promote the character model to `Hero_Gameplay3P`, keeping its meshes and attachments. New Motion Systems use a `Joints` owner with Show Motion Clip Ghosts disabled. Install the bundled Bridge 0.7.16 for these native changes. Existing registered rigs keep their hierarchy and custom names on re-import.
+
+Gameplay1P selects first-person arm geometry from its material look and skin influences, preserving attached weapons. The In-place preview option has been removed.
 
 Avolition, previously Whitehound, is a standalone Windows application for exporting and browsing Overwatch models, maps and animations. Load an entity or model once, click clips to preview them, and collect named setups in a persistent export list. Open exported maps in their own workspace and export static scenes to Cinema 4D.
 
-In **Animation setup**, choose an animation target, select its library clip, and add the named setup to the export list. In **Export Manager → Stager rig**, check the setups for one entity and click **Create Stager rig…**. Review the Cinema 4D project and Motion System target. For POV, choose a camera and inputs. For an Actor, assign Idle, movement and actions. Click **Create rig**, then **Refresh scene** in Stager. Use **Cinema export → Export selected** to write separate Cinema 4D scenes.
+In **Animation setup**, choose an animation target, select its library clip, and add the named setup to the export list. Simultaneous arms and weapon assignments form one source per setup. Re-import adds new sources to the existing rig and preserves custom names, clips, bindings and assignments. Individual animated-file export remains available through the backend API.
 
-Use Avolition C4D Bridge 0.7.14 and Avolition Stager 0.19.1 or later to repair missing registration links when importing into an existing project. Stager has its own installer folder and release.
+Use Avolition C4D Bridge **0.7.16** and the separately packaged Avolition Stager **0.25.1** for unassigned source imports. Older explicit-role integration requests remain supported. Stager stays independently developed and is not bundled into Avolition.
 
 Open **Filters** beside the clip search field for the object selector, sorting and visibility options. **Hide unlikely matches** starts enabled. For a Gameplay3P body, it checks the source model, the joints shared with the selected body and the first-frame head or camera position. This keeps body-authored partial clips available and filters out first-person arms or weapon clips that drive only a few shared joints. Uncheck the box to browse everything. Hover a clip's coverage bar to see the reason for an unlikely match.
 
@@ -64,7 +71,7 @@ The **Animation setup** panel keeps one clip assigned to each object and exports
 
 All assigned clips start at zero on a shared timeline that spans the longest clip and uses the highest assigned frame rate. Each source clip is sampled at its original rate; shorter clips hold their final pose. Switching the selected object does not change this shared duration. Assignments last while the entity is loaded; loading another entity starts a fresh setup.
 
-The combined export preserves the loaded entity hierarchy, including attached objects, and applies each clip only to its chosen rig. Objects without an assigned clip keep their rest pose and follow their attachments. Every entry exports the whole loaded entity, even when only one animation was assigned. Include mesh, Bake textures and Keep root motion live in the export menu. Preview visibility and In-place do not change the exported scene.
+The combined export preserves the loaded entity hierarchy, including attached objects, and applies each clip only to its chosen rig. Objects without an assigned clip keep their rest pose and follow their attachments. Every entry exports the whole loaded entity, even when only one animation was assigned. Include mesh, Bake textures and Keep root motion live in the export menu. Preview visibility does not change the exported scene.
 
 You choose the pair by previewing it. Avolition does not infer action names, automatically pair clips, or guess the purpose of unmatched tracks. The displayed tracks count is exported **bone records**, not transform channels or total skeleton bones. An 85/93 or 18/19 match remains usable; the unmatched count alone does not identify a missing mesh or world-position track.
 
@@ -116,7 +123,7 @@ Use **Choose object** above the viewport, or select a model in the permanent **P
 
 The old right-side Nickname box, raw `.owanimclip` copy option and top Clip copies field are removed. Adding a setup saves a searchable nickname for the active clip and an independent named export entry. Existing annotations and previously exported files remain untouched. Browsing, blurring the name field, changing settings and closing do not implicitly export.
 
-The mesh visibility controls introduced in 0.8.4 now live in **Preview objects**. Hidden objects and **In-place** affect the preview only. C4D export still uses the original asset and the separate **Keep root motion** setting. FBX controls are removed for now; a saved FBX preference cannot trigger a hidden export.
+The mesh visibility controls introduced in 0.8.4 now live in **Preview objects**. Hidden objects affect the preview only. C4D export still uses the original asset and the separate **Keep root motion** setting. FBX controls are removed for now; a saved FBX preference cannot trigger a hidden export.
 
 Version 0.8.3 starts Skeleton and In-place OFF, adds **Nicknamed first** sorting, and normalizes C4D mesh normals to match Blender while retaining the Normal tags. Existing bridge 0.7.2 installations receive this correction from the updated app; no bridge reinstall is needed. Re-export to apply it to a new scene. Visual C4D/Octane confirmation is still needed.
 
@@ -171,7 +178,7 @@ Open **Export Manager** and expand **Export settings**. Escape closes the menu. 
 
 - **Bake textures:** saves supported material maps as ordinary PNGs in `tex`, including conversion of the game's packed channels. It does not bake lighting or every proprietary shader effect. Requires Include mesh.
 - **Include mesh:** includes geometry and skin weights with the animated skeleton. Off exports the skeleton and animation only.
-- **Keep root motion:** preserves the animation's horizontal root movement. Off holds horizontal root position at rest while keeping vertical movement and rotation. The preview's In-place checkbox does not change this setting or the exported animation.
+- **Keep root motion:** preserves the animation's horizontal root movement. Off holds horizontal root position at rest while keeping vertical movement and rotation.
 
 **Choose object** selects the rig that receives the next library clip. Other objects keep their assigned animation or rest pose and follow their attachments. Queued exports include the loaded entity and all saved assignments, preserving original joint names independently of preview visibility.
 
@@ -219,7 +226,7 @@ The companion was checked against installed Cinema 4D/Octane resources and autom
 | **Left / Right** | Step one animation frame |
 | **Up / Down** | Previous or next clip |
 
-Navigation chooses a pivot from the visible surface under the cursor when a gesture begins. A small marker identifies that point during the gesture. Starting in empty space uses the viewing direction at the previous pivot depth. Use **Textures**, **Grid**, **Skeleton**, **Wireframe**, and **In-place** to examine motion. In-place holds the root's horizontal position while preserving vertical motion, in the preview only. If an entity contains several rigs, use **Choose object** to choose which receives the next clip.
+Navigation chooses a pivot from the visible surface under the cursor when a gesture begins. A small marker identifies that point during the gesture. Starting in empty space uses the viewing direction at the previous pivot depth. Use **Textures**, **Grid**, **Skeleton**, and **Wireframe** to examine motion. The preview preserves the animation’s root movement. If an entity contains several rigs, use **Choose object** to choose which receives the next clip.
 
 Expand **Scene objects** in the right panel to inspect the hierarchy. The loaded entity is the tree root, with attached models nested under their actual parent models. Each model lists its meshes and a **Skeleton** branch; joints nest according to the skeleton's parent indices. Skeleton-only models remain visible and selectable. Missing or invalid parent links appear at the root rather than being inferred from a model name or bone count.
 
@@ -231,7 +238,7 @@ With focus in the tree, **Up / Down** moves between visible rows; **Home / End**
 
 Expansion survives tab switches and animation changes. Visibility remains while switching clips and resets when loading an entity again. With objects hidden, the count shows visible polygons / total polygons. Hidden parts still retain their animation and attachments, and are included in exports.
 
-Textures and Grid start enabled. Skeleton, In-place and Wireframe start disabled. Wireframe overlays thin black edges on the shaded animated surface. Overwatch exports contain triangles, so their triangulation remains visible.
+Textures and Grid start enabled. Skeleton and Wireframe start disabled. Wireframe overlays thin black edges on the shaded animated surface. Overwatch exports contain triangles, so their triangulation remains visible.
 
 ## Saved labels and settings
 

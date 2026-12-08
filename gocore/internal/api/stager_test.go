@@ -55,7 +55,7 @@ func TestStagerMixedSetupsShareOneAssetAndKeepPerActionTiming(t *testing.T) {
 	second := f.save(t, with(f.entry, "motionClipName", "Reload"))
 	ids := []any{first["id"], second["id"]}
 	review := okMap(t, call(t, f.api, "stager_rig_destination", ids))
-	if review["documentName"] != "Detached.c4d" || review["instance"] != "cinema" || len(l(review["rootMotionObjects"])) == 0 || review["motionTargetName"] == "" {
+	if review["documentName"] != "Detached.c4d" || review["instance"] != "cinema" || len(l(review["rootMotionObjects"])) == 0 || review["motionTargetName"] != "Joints" {
 		t.Fatal(review)
 	}
 	req := map[string]any{"documentId": "reviewed", "kind": "pov", "cameraId": "cam", "instance": "cinema", "actions": []any{map[string]any{"id": ids[0], "role": "idle"}, map[string]any{"id": ids[1], "role": "reload", "binding": "KeyR", "edge": "press"}}}
@@ -101,5 +101,64 @@ func TestStagerRejectsMixedEntitiesAndDuplicateRoles(t *testing.T) {
 	msg = failed(t, call(t, f.api, "create_stager_rig", req))
 	if !strings.Contains(msg, "only once") {
 		t.Fatal(msg)
+	}
+}
+
+func TestStagerSourceLibraryDoesNotRequireIdleOrBindings(t *testing.T) {
+	f := newQueueFixture(t)
+	b := &stagerTestBridge{mockBridge: f.bridge}
+	f.api.bridge = b
+	first := f.save(t, with(f.entry, "motionClipName", "Reload", "assignments", l(f.entry["assignments"])[:1]))
+	gun := formatstest.Clip{Bones: []formatstest.ClipBone{{Name: "bone_0002", Tracks: []formatstest.Track{{Kind: 0, Keys: []formatstest.Key{formatstest.K(0, 0, 2, 0), formatstest.K(6, 0, 4, 0)}}}}}, Duration: 7, FPS: 60, Version: [2]uint16{2, 0}}
+	writeFile(t, f.gun, gun.Bytes())
+	second := f.save(t, with(f.entry, "motionClipName", "Left"))
+	ids := []any{first["id"], second["id"]}
+	okMap(t, call(t, f.api, "stager_rig_destination", ids))
+	if b.job["sourceLibrary"] != true {
+		t.Fatal("review did not require source library support")
+	}
+	reviewedID := m(b.job["rigIds"])["actor"]
+	req := map[string]any{"documentId": "reviewed", "kind": "actor", "instance": "cinema", "actions": []any{map[string]any{"id": ids[0]}, map[string]any{"id": ids[1]}}}
+	var previousRig, previousGeometry, previousSource any
+	for i := 0; i < 2; i++ {
+		out := okMap(t, call(t, f.api, "create_stager_rig", req))
+		if out["sourceCount"] != float64(2) {
+			t.Fatal(out)
+		}
+		job := b.job
+		if job["sourceLibrary"] != true || job["rigId"] != reviewedID || len(l(m(job["asset"])["models"])) != 3 || job["includeMesh"] != true {
+			t.Fatal("missing shared rig or source library mode")
+		}
+		actions := l(job["actions"])
+		for index, value := range actions {
+			row := m(value)
+			if row["id"] != ids[index] || row["role"] != "unassigned" || row["binding"] != nil || row["edge"] != nil || row["asset"] != nil {
+				t.Fatal("invented role, binding, geometry or changed source identity", row)
+			}
+		}
+		firstAction, secondAction := m(actions[0]), m(actions[1])
+		if firstAction["name"] != "Reload" || secondAction["name"] != "Left" {
+			t.Fatal("changed source nickname")
+		}
+		firstAnim, secondAnim := m(firstAction["animation"]), m(secondAction["animation"])
+		if firstAnim["fps"] != float64(30) || firstAnim["lastFrame"] != float64(2) || secondAnim["fps"] != float64(60) || secondAnim["lastFrame"] != float64(6) || len(l(secondAnim["assignments"])) != 2 {
+			t.Fatal("changed source timing or simultaneous weapon tracks")
+		}
+		if i > 0 && (job["rigId"] != previousRig || job["rigFingerprint"] != previousGeometry || secondAction["fingerprint"] != previousSource) {
+			t.Fatal("re-import identity changed")
+		}
+		previousRig, previousGeometry, previousSource = job["rigId"], job["rigFingerprint"], secondAction["fingerprint"]
+	}
+}
+
+func TestStagerSourceLibraryRejectsMixedAssignments(t *testing.T) {
+	f := newQueueFixture(t)
+	id := f.save(t, nil)["id"]
+	for _, row := range []map[string]any{
+		{"id": id, "role": "idle"}, {"id": id, "binding": "KeyR"},
+		{"id": id, "edge": "press"}, {"id": id, "role": 1},
+	} {
+		req := map[string]any{"instance": "cinema", "documentId": "detached", "kind": "actor", "actions": []any{map[string]any{"id": id}, row}}
+		failed(t, call(t, f.api, "create_stager_rig", req))
 	}
 }

@@ -421,6 +421,11 @@ def _build_detached(payload, destination, consume=None):
     graph = _ordered_graph(asset['exportHierarchy'])
     models = _asset_models(asset)
     animation = payload.get('animation', {})
+    # The model-only path has no Motion System constructor to name its owner.
+    # Keep the primary rig consistent with animated exports, but leave nested
+    # weapon/attachment skeleton names intact: native sources map those paths.
+    static_primary = (next((node['modelId'] for node in graph if not node.get('parentId')), None)
+                      if not animation.get('tracks') else None)
     fps = float(animation.get('fps', 30))
     last = int(animation.get('lastFrame', 0))
     if not math.isfinite(fps) or not 0 < fps <= 1000 or last < 0:
@@ -469,6 +474,8 @@ def _build_detached(payload, destination, consume=None):
             if obj is None:
                 raise RuntimeError(f'Cinema 4D could not create {node["name"]}.')
             name = node['name']
+            if kind == 'skeleton' and mid == static_primary:
+                name = 'Joints'
             if payload.get('gameplay1P') and payload.get('heroName') and kind == 'entity' and not node.get('parentId'):
                 name = str(payload['heroName'])
             obj.SetName(name)
@@ -484,6 +491,12 @@ def _build_detached(payload, destination, consume=None):
                 if mid in skeletons:
                     raise ValueError('An export model has more than one skeleton root.')
                 skeletons[mid] = obj
+
+        # Collapse only redundant Gameplay3P containers before binding the skin.
+        # The retained objects keep their world matrices and bone-local keys.
+        from .c4d_cleanup import clean_gameplay3p
+        objects, cleanup_report = clean_gameplay3p(c4d, doc, payload, graph, objects, warnings)
+        report.update(cleanup_report)
 
         materials = create_octane_materials(doc, payload.get('materials', {}) if meshes else {},
                                             texture_root=destination.parent, warnings=warnings)

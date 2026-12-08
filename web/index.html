@@ -32,7 +32,7 @@
         <button id="tab-maps" type="button" role="tab" aria-selected="false" aria-controls="workflow-maps" data-workflow="maps" tabindex="-1">Maps</button>
         <button id="tab-toolchain" type="button" role="tab" aria-selected="false" aria-controls="workflow-toolchain" data-workflow="toolchain" tabindex="-1">Toolchain</button>
       </nav>
-      <div class="header-actions"><div class="local-badge"><span class="status-dot"></span>LOCAL PREVIEW <span class="version">v0.8.35</span></div><button id="close-app" class="button secondary small" hidden>Close app</button></div>
+      <div class="header-actions"><div class="local-badge"><span class="status-dot"></span>LOCAL PREVIEW <span class="version">v0.8.39</span></div><button id="close-app" class="button secondary small" hidden>Close app</button></div>
     </header>
 
     <section id="toolchain-directories" class="workflow-directories" aria-label="Toolchain export directories" hidden>
@@ -141,7 +141,7 @@
           <div id="objects-list" class="objects-list" role="tree" aria-label="Preview object hierarchy"></div>
           <p class="objects-note">Select a model to animate it. Double-click names to rename for new exports.</p>
         </details>
-        <details id="viewport-settings" class="view-settings rail-disclosure"><summary>Viewport settings</summary><div class="view-toggles"><label><input id="show-textures" type="checkbox" checked><span>Textures</span></label><label><input id="show-grid" type="checkbox" checked><span>Grid</span></label><label><input id="show-skeleton" type="checkbox"><span>Skeleton</span></label><label><input id="show-wireframe" type="checkbox"><span>Wireframe</span></label><label title="Preview only: keep the root at its starting horizontal position. Exports use Keep root motion separately."><input id="lock-root" type="checkbox"><span>In-place</span></label><label title="Preview from the animated Camera joint with a first-person field of view. Uncheck to return to your orbit view."><input id="pov-camera" type="checkbox"><span>POV cam</span></label></div><p id="pov-status" class="view-note" hidden></p><p id="material-status" class="view-note">Textures load from the entity material files.</p></details>
+        <details id="viewport-settings" class="view-settings rail-disclosure"><summary>Viewport settings</summary><div class="view-toggles"><label><input id="show-textures" type="checkbox" checked><span>Textures</span></label><label><input id="show-grid" type="checkbox" checked><span>Grid</span></label><label><input id="show-skeleton" type="checkbox"><span>Skeleton</span></label><label><input id="show-wireframe" type="checkbox"><span>Wireframe</span></label><label title="Preview from the animated Camera joint with a first-person field of view. Uncheck to return to your orbit view."><input id="pov-camera" type="checkbox"><span>POV cam</span></label></div><p id="pov-status" class="view-note" hidden></p><p id="material-status" class="view-note">Textures load from the entity material files.</p></details>
       </aside>
     </main>
     </section>
@@ -228,34 +228,32 @@
   </div>
   <dialog id="export-menu" class="export-menu export-studio" aria-labelledby="export-menu-title">
     <div class="export-menu-heading"><h2 id="export-menu-title">Export Manager</h2><button id="close-export-menu" class="icon-button" type="button" aria-label="Close Export Manager"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="export-tabs" role="tablist" aria-label="Export destination">
-      <button id="export-rig-tab" type="button" role="tab" aria-selected="true" aria-controls="export-rig-panel" autofocus>Stager rig</button>
-      <button id="export-files-tab" type="button" role="tab" aria-selected="false" aria-controls="export-files-panel" tabindex="-1">Cinema export</button>
-    </div>
     <div class="export-studio-body">
-      <section id="export-rig-panel" role="tabpanel" aria-labelledby="export-rig-tab">
-        <p class="export-mode-help">Select setups for one rig in the active Cinema 4D project. Each setup becomes a Motion Source.</p>
+      <section aria-label="Stager rig">
+        <p class="export-mode-help">Create one skinned rig in the active Cinema 4D project. Each selected setup becomes a Motion Source on that rig.</p>
         <div id="export-queue-group">
           <div class="export-queue-heading"><h3>Animation setups</h3><span id="export-queue-summary" role="status" aria-live="polite">0 selected</span></div>
           <div id="export-queue-list" class="export-queue-list" role="list" aria-label="Queued animation setups"></div>
         </div>
         <details id="stager-warnings" class="export-menu-settings" hidden><summary>Rig import warnings</summary><ul id="stager-warning-list" class="export-queue-status"></ul></details>
       </section>
-      <section id="export-files-panel" role="tabpanel" aria-labelledby="export-files-tab" hidden>
-        <p class="export-mode-help">Save a separate Cinema 4D file for each selected setup.</p>
-        <div class="export-destination"><label for="output-path">Output folder</label><div class="export-destination-row"><div class="input-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><input id="output-path" type="text" spellcheck="false" placeholder="Choose where to save exported animations" autocomplete="off" aria-describedby="output-help"></div><button id="browse-output" class="button secondary small" type="button">Browse…</button></div><p id="output-help" class="output-help" aria-live="polite" hidden></p></div>
-        <details class="export-menu-settings"><summary>File export settings</summary>
-          <div class="export-option-list">
-            <label class="export-option" title="Save supported material maps as PNG files in the output tex folder. Requires Include mesh."><input id="fbx-textures" type="checkbox" checked><span>Bake textures</span></label>
-            <label class="export-option" title="Include the model geometry and skin weights with the animated skeleton."><input id="fbx-mesh" type="checkbox" checked><span>Include mesh</span></label>
-            <label class="export-option" title="Preserve horizontal root movement in the C4D animation."><input id="fbx-root-motion" type="checkbox" checked><span>Keep root motion</span></label>
+      <section id="export-model-panel" aria-label="Model file">
+        <div class="export-queue-heading"><h3>Model file</h3></div>
+          <div id="export-model-section" class="export-model-section">
+            <button id="export-model-only" class="button secondary small" type="button" disabled aria-describedby="export-model-name export-model-help">Export model without animation</button>
+            <div class="export-model-info"><p id="export-model-name">Load a model to export its rest pose.</p><p id="export-model-help">Rest pose with meshes, joints and attachments.</p></div>
+            <details id="export-model-warnings" class="export-menu-settings" hidden><summary>Model export warnings</summary><ul id="export-model-warning-list" class="export-queue-status"></ul></details>
           </div>
-        </details>
+        <div class="export-destination"><label for="output-path">Output folder</label><div class="export-destination-row"><div class="input-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><input id="output-path" type="text" spellcheck="false" placeholder="Choose where to save model files" autocomplete="off" aria-describedby="output-help"></div><button id="browse-output" class="button secondary small" type="button">Browse…</button></div><p id="output-help" class="output-help" aria-live="polite" hidden></p></div>
+        <div class="export-model-options">
+          <label class="export-option" title="Save supported material maps as PNG files with the model."><input id="fbx-textures" type="checkbox" checked><span>Bake textures</span></label>
+          <span class="export-mode-help">This folder is used for model-only .c4d files.</span>
+        </div>
       </section>
       <div class="export-connection"><h3>Cinema 4D Bridge</h3><button id="check-c4d" class="button secondary small" type="button" disabled>Check connection</button><p id="c4d-connection-status" class="c4d-connection-status" role="status" aria-live="polite">Connection has not been checked.</p></div>
       <p id="export-queue-status" class="export-queue-status" role="status" aria-live="polite"></p>
     </div>
-    <div class="export-menu-actions"><button id="open-export-output" class="button secondary small" type="button" hidden>Open output folder</button><button id="create-stager-rig" class="button primary small" type="button" disabled>Create Stager rig…</button><button id="export-selected" class="button primary small" type="button" disabled hidden>Export selected</button></div>
+    <div class="export-menu-actions"><button id="open-export-output" class="button secondary small" type="button">Open output folder</button><button id="create-stager-rig" class="button primary small" type="button" disabled>Create Stager rig…</button></div>
   </dialog>
   <dialog id="stager-rig-dialog" class="export-menu export-studio" aria-labelledby="stager-title">
     <div class="export-menu-heading"><h2 id="stager-title">Create Stager rig</h2></div>
@@ -266,8 +264,7 @@
         <label>Rig type<select id="stager-kind"><option value="pov">POV</option><option value="actor">Actor</option></select></label>
         <label id="stager-camera-label">Camera<select id="stager-camera"></select></label>
       </div>
-      <div class="export-queue-heading"><h3>Motion Sources</h3></div>
-      <div id="stager-sources"></div>
+      <p id="stager-source-summary" class="export-mode-help"></p>
       <p id="stager-status" class="export-queue-status" role="status"></p>
     </div>
     <div class="export-menu-actions"><button id="stager-cancel" class="button secondary small" type="button">Cancel</button><button id="stager-insert" class="button primary small" type="button" disabled>Create rig</button></div>

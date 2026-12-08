@@ -576,7 +576,7 @@ async function loadEntity(path) {
   } catch (error) {
     if (request === state.entityRequest) { state.entityLoaded = false; setStatus(error.message || String(error), 'error'); }
   } finally {
-    if (request === state.entityRequest) { $('load-entity').disabled = !$('entity-select').value; if (!loadSucceeded) setLoading(''); }
+    if (request === state.entityRequest) { $('load-entity').disabled = !$('entity-select').value; if (!loadSucceeded) setLoading(''); exportQueue?.updateModel(); }
   }
   return loadSucceeded;
 }
@@ -608,6 +608,7 @@ function updateObjectControls() {
 }
 
 function renderAnimationSet() {
+  exportQueue?.updateModel();
   const list = $('animation-set');
   const visible = state.entityLoaded && state.assignments.size > 0;
   $('setup-count').hidden = !visible;
@@ -948,16 +949,14 @@ async function browseOutput() {
 
 function currentExportSettings() {
   // Queued scenes always use C4D; legacy format preferences cannot enable copies.
-  // Preview controls (In-place and object visibility) never enter the export snapshot.
+  // Preview object visibility never enters the export snapshot.
   return {clipEnabled: false, enabled: false, c4dEnabled: true, upAxis: 'Y',
-    includeMesh: $('fbx-mesh').checked, bakeTextures: $('fbx-textures').checked,
-    rootMotion: $('fbx-root-motion').checked};
+    includeMesh: true, bakeTextures: $('fbx-textures').checked,
+    rootMotion: true};
 }
 
 function applyExportSettings(value = {}) {
-  $('fbx-mesh').checked = value.includeMesh !== false;
   $('fbx-textures').checked = value.bakeTextures !== false;
-  $('fbx-root-motion').checked = value.rootMotion !== false;
 }
 
 function saveExportSettings() {
@@ -1119,7 +1118,7 @@ async function closeApp() {
 
 function setOptions() {
   viewport?.setOptions({ grid: $('show-grid').checked, skeleton: $('show-skeleton').checked,
-    wireframe: $('show-wireframe').checked, lockRoot: $('lock-root').checked, textured: $('show-textures').checked,
+    wireframe: $('show-wireframe').checked, lockRoot: false, textured: $('show-textures').checked,
     pov: $('pov-camera').checked });
   updateMaterialStatus();
   if (hasTimeline()) viewport?.setFrame(state.frame, timelineFPS());
@@ -1187,6 +1186,18 @@ async function connect() {
 exportQueue = createExportQueue(api, {
   closing: () => state.closing || !state.ready, browserMode: () => state.browserMode,
   settings: currentExportSettings, saveOutput: saveOutputFolder,
+  modelSnapshot() {
+    if (!state.entityLoaded || !state.loadedEntityPath || !state.materialStats || state.queueAddPromise) return null;
+    const parts = state.loadedEntityPath.replaceAll('\\', '/').split('/');
+    const heroIndex = parts.map(part => part.toLowerCase()).lastIndexOf('heroes');
+    const hero = heroIndex >= 0 && heroIndex < parts.length - 2 ? parts[heroIndex + 1] : '';
+    const model = sourceName(state.loadedEntityPath).replace(/\.(owentity|owmdl)$/i, '');
+    return {entityPath:state.loadedEntityPath, rootPath:state.loadedEntityRoot, name:`${hero ? hero + '_' : ''}${model}_model`};
+  },
+  async prepareModel(model) {
+    await objectMenu.flushRenames();
+    return state.loadedEntityPath === model.entityPath ? {...objectMenu.names} : await api('object_names', model.entityPath);
+  },
   async saveSettings() { await saveExportSettings(); if (state.exportSettingsError) throw new Error(state.exportSettingsError); },
   changed: renderAnimationSet,
 });
@@ -1219,7 +1230,7 @@ $('browse-models').addEventListener('click', () => modelBrowser.open($('entity-s
 $('clip-search').addEventListener('input', () => renderLibrary());
 $('clip-sort').addEventListener('change', () => { renderLibrary(); saveLibraryOptions(); });
 $('check-c4d').addEventListener('click', checkC4DConnection);
-for (const id of ['fbx-mesh', 'fbx-textures', 'fbx-root-motion']) $(id).addEventListener('change', saveExportSettings);
+for (const id of ['fbx-textures']) $(id).addEventListener('change', saveExportSettings);
 $('frame-model').addEventListener('click', () => viewport?.frameModel());
 $('play-pause').addEventListener('click', togglePlaying);
 $('prev-clip').addEventListener('click', () => nextClip(-1));
@@ -1231,7 +1242,7 @@ $('frame-input').addEventListener('change', () => { setPlaying(false); seek($('f
 $('frame-input').addEventListener('keydown', (event) => { if (event.key === 'Enter') $('frame-input').blur(); });
 $('loop-toggle').addEventListener('click', () => { state.loop = !state.loop; $('loop-toggle').setAttribute('aria-pressed', String(state.loop)); $('loop-toggle').classList.toggle('is-active', state.loop); });
 $('playback-speed').addEventListener('change', () => { state.speed = Number($('playback-speed').value) || 1; });
-for (const id of ['show-grid', 'show-skeleton', 'show-wireframe', 'lock-root', 'show-textures', 'pov-camera']) $(id).addEventListener('change', setOptions);
+for (const id of ['show-grid', 'show-skeleton', 'show-wireframe', 'show-textures', 'pov-camera']) $(id).addEventListener('change', setOptions);
 $('rig-select').addEventListener('change', () => selectObject($('rig-select').value));
 $('library-object').addEventListener('change', () => selectObject($('library-object').value));
 $('clear-object-animation').addEventListener('click', clearObjectAnimation);

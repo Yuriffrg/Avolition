@@ -1,6 +1,13 @@
-Avolition C4D Bridge — 0.7.14
+Avolition C4D Bridge — 0.7.16
 
-To repair an existing Stager rig, use this bridge with Avolition Stager 0.19.1.
+Use this bridge with the separately released Avolition Stager 0.25.1.
+Selected setups become distinct Motion Sources on one skinned character.
+No Idle or role assignment is required for import. No timeline clip is started.
+Refresh scene in Stager, then assign Idle, movement and controls there.
+Re-import preserves existing bindings, role assignments and editable clips.
+Static model exports also name the primary skeleton null Joints.
+
+To repair an existing Stager rig:
 Open Export Manager, select the original named setups, and choose Create Stager rig.
 Review the destination project and click Repair rig. Refresh scene in Stager.
 Repair uses one Cinema 4D Undo.
@@ -18,7 +25,7 @@ frame value. Both start at Y=0 while retaining every Y key and all vertical
 motion relative to frame zero. The arms and attached weapon move with the rig;
 there is no compensating height offset on Joints or a frozen transform.
 
-Each animation setup becomes one Motion Source and one Motion Clip, named
+Legacy individual animated-file exports create one Motion Source and one Motion Clip, named
 exactly with its Avolition nickname, on Layer 0. Attached arms and weapon rigs
 share their outer Skeleton's Motion System. Independent skeletons share a
 Joints parent, with world transforms preserved. Position, rotation and parameter

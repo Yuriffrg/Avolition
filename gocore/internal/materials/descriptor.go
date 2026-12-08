@@ -12,6 +12,28 @@ import (
 
 func ptr[T any](value T) *T { return &value }
 
+// LookKeys reads declared visibility slots without requiring their textures or materials.
+func (r *Resolver) LookKeys(model *formats.Model) map[string]bool {
+	if model.MaterialLook.Value == nil || *model.MaterialLook.Value == "" {
+		return nil
+	}
+	path := r.Resolve(model.Path, *model.MaterialLook.Value, false, ".owmat")
+	if path == "" {
+		return nil
+	}
+	look, err := r.read(path)
+	if err != nil || look.Kind != "look" {
+		return nil
+	}
+	keys := make(map[string]bool)
+	for _, entry := range look.Entries {
+		if entry.Reference != "" {
+			keys[entry.Key] = true
+		}
+	}
+	return keys
+}
+
 // Descriptor maps a material record to its preview descriptor (Python's
 // descriptor). Results are cached per resolved path and shared.
 func (r *Resolver) Descriptor(path string) (*formats.Material, error) {

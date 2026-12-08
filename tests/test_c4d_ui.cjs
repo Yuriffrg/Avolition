@@ -105,7 +105,7 @@ const exportCount = async (count) => {
   await page.locator('.clip-row').filter({hasText:'001_Wave'}).click();
   await page.waitForFunction(()=>!document.querySelector('#timeline').disabled);
   await page.locator('#viewport-settings > summary').click();
-  await page.locator('#lock-root').check();
+  assert.equal(await page.locator('#lock-root').count(), 0);
   await page.locator('#objects-menu > summary').click();
   await page.locator('#objects-hide-all').click();
   assert.match(await page.locator('#objects-summary').innerText(), /^0 of 8 meshes shown$/);
@@ -117,7 +117,7 @@ const exportCount = async (count) => {
   assert.equal(requests[0][3].c4dEnabled,true);
   assert.equal(requests[0][3].enabled,false);
   assert.equal(requests[0][3].clipEnabled,false);
-  assert.equal(requests[0][3].rootMotion,true,'In-place preview must not lock exported root motion');
+  assert.equal(requests[0][3].rootMotion,true,'Export keeps root motion by default');
   assert.equal(requests[0][3].includeMesh,true,'Hiding preview meshes must not disable mesh export');
   assert.equal(Object.hasOwn(requests[0][3],'lockRoot'),false);
   assert.equal(Object.hasOwn(requests[0][3],'visibility'),false);

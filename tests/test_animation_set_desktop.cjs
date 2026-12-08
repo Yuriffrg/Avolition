@@ -80,7 +80,6 @@ const report = {passed:false, executable, scratch, hidden:true, qaOnlyNoSandbox:
   await page.locator('#root-path').fill(assets);await page.locator('#scan-root').dispatchEvent('click');
   await page.waitForFunction(()=>document.querySelector('#clip-count').textContent==='2');
   await page.locator('#fbx-options-button').dispatchEvent('click');
-  await page.locator('#export-files-tab').click();
   await page.locator('#output-path').fill(output);await page.locator('#output-path').press('Enter');
   await page.waitForFunction(()=>document.querySelector('#output-help').hidden);
   await page.locator('#close-export-menu').dispatchEvent('click');
@@ -150,18 +149,18 @@ const report = {passed:false, executable, scratch, hidden:true, qaOnlyNoSandbox:
   assert.equal(await page.locator('#export-menu').isVisible(),true);
   assert.equal(await page.locator('#export-queue-list .export-queue-row').count(),1);
   assert.equal(await page.locator('.export-queue-check').isChecked(),false,'Adding a setup does not select or export it.');
-  assert.equal(await page.locator('#export-selected').isDisabled(),true);
-  assert.equal(await page.locator('.export-queue-state').innerText(),'Ready');
+  assert.equal(await page.locator('#create-stager-rig').isDisabled(),true);
   assert.equal(fs.existsSync(output)&&fs.readdirSync(output).some(name=>/\.(?:c4d|owanimclip|fbx)$/i.test(name)),false);
   await page.locator('.export-queue-check').dispatchEvent('click');
   assert.equal(await page.locator('#export-queue-summary').innerText(),'1 of 1 selected');
-  await page.locator('#export-selected').dispatchEvent('click');
-  await page.waitForFunction(()=>document.querySelector('.export-queue-state').textContent==='Failed'
-    && !document.querySelector('#export-selected').disabled);
-  assert.match(await page.locator('.export-queue-state').getAttribute('title'),/Avolition C4D Bridge/);
-  assert.match(await page.locator('#export-queue-status').innerText(),/0 completed.*1 failed.*Avolition C4D Bridge/);
+  await page.locator('#create-stager-rig').dispatchEvent('click');
+  await page.waitForFunction(()=>document.querySelector('#stager-document').textContent==='Unavailable');
+  assert.match(await page.locator('#stager-status').innerText(),/Avolition C4D Bridge|Cinema 4D/);
+  assert.equal(await page.locator('#stager-insert').isDisabled(),true);
+  await page.locator('#stager-cancel').dispatchEvent('click');
+  await page.waitForFunction(()=>!document.querySelector('#create-stager-rig').disabled);
   assert.equal(await page.locator('.export-queue-check').isChecked(),true,'A failed entry remains selected for retry.');
-  assert.equal(await page.locator('.export-queue-name').innerText(),'Gameplay1P_Native UI combined 日本語.c4d');
+  assert.equal(await page.locator('.export-queue-name').innerText(),'Native UI combined 日本語');
   assert.equal(await page.locator('#animation-set .animation-set-row').count(),2,'Failed native export keeps assignments for retry.');
   assert.equal(fs.existsSync(output)&&fs.readdirSync(output).some(name=>/\.c4d$/i.test(name)),false,'No scene is claimed or saved without Cinema.');
   assert.equal(fs.existsSync(path.join(bridgeQueue,'jobs')),false,'Disconnected check launches no bridge jobs.');

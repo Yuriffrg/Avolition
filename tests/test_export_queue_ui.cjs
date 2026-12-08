@@ -1,7 +1,7 @@
 const {openAnimationSetup} = require('./open-animation-setup.cjs');
 // Source renderer + real backend, parsers and persistent queue catalog.
 // Assets are generated fixtures. Successful file export and rig bridge responses
-// are simulated; the final failed run reaches the real disconnected bridge. This
+// are simulated, including an unavailable destination response. This
 // test does not create a Cinema 4D document or contact the user's bridge.
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const {spawn, spawnSync} = require('node:child_process');
@@ -59,10 +59,10 @@ async function until(check, description, timeout = 30000) {
   while (Date.now() < end) { if (await check()) return; await pause(40); }
   throw new Error('Timed out: ' + description);
 }
-let server, browser, serverLog = '', releaseExport, releaseRename;
-const errors = [], saveRequests = [], runRequests = [], legacyExportRequests = [];
+let server, browser, serverLog = '', releaseRig, releaseRename, releaseModel;
+const errors = [], saveRequests = [], runRequests = [], modelRequests = [], legacyExportRequests = [];
 const report = {passed:false, scratch, syntheticAssets:true, realBackend:true,
-  realQueuePersistence:true, mockedNativeSuccesses:2, nativeC4DRoundTrip:false};
+  realQueuePersistence:true, mockedNativeSuccesses:4, nativeC4DRoundTrip:false};
 async function startBackend() {
   server = spawn(python, [path.join(project, 'app.py'), '--serve', '--port', '0', '--data-dir', profile], {
     cwd:project, windowsHide:true, stdio:['ignore','pipe','pipe'],
@@ -97,19 +97,17 @@ async function stopBackend() {
     if (request.url().endsWith('/api/export_queue_save')) saveRequests.push(request.postDataJSON());
     if (/\/api\/export_animation(?:_set)?$/.test(request.url())) legacyExportRequests.push(request.postDataJSON());
   });
-  let simulateSuccess = true, activeRuns = 0, maximumActiveRuns = 0;
-  await page.route('**/api/export_queue_run', async route => {
-    const args = route.request().postDataJSON(); runRequests.push(args);
-    if (!simulateSuccess) return route.continue();
-    activeRuns++; maximumActiveRuns = Math.max(maximumActiveRuns, activeRuns);
-    if (runRequests.length === 1) await new Promise(resolve => {releaseExport = resolve;});
-    const entries = JSON.parse(fs.readFileSync(path.join(profile, 'catalog.json'), 'utf8')).exportQueue;
-    const saved = entries.find(entry => entry.id === args[0]);
-    assert.ok(saved, 'Only a real, persisted queue snapshot can be exported.');
-    const destination = path.join(args[1], saved.name + '.c4d');
-    activeRuns--;
+  const modelWarnings = ['Test material shader is approximated.', 'Test unsupported texture binding was omitted.'];
+  await page.route('**/api/export_model', async route => {
+    const args = route.request().postDataJSON(); modelRequests.push(args);
+    await new Promise(resolve => {releaseModel = resolve;});
+    const destination = path.join(args[2], args[1] + '.c4d');
     await route.fulfill({json:{ok:true,data:{path:destination,c4dPath:destination,
-      name:path.basename(destination),files:[destination],warnings:[],textureCount:0}}});
+      name:path.basename(destination),files:[destination],warnings:modelRequests.length === 1 ? modelWarnings : [],assignments:[]}}});
+  });
+  await page.route('**/api/export_queue_run', async route => {
+    runRequests.push(route.request().postDataJSON());
+    await route.fulfill({json:{ok:false,error:'Per-animation file export must not be called by the unified Export Manager.'}});
   });
   const ready = () => page.waitForFunction(() => !document.querySelector('#scan-root').disabled
     && /^(Ready\.|Library restored)/.test(document.querySelector('#status-text').textContent));
@@ -157,6 +155,9 @@ async function stopBackend() {
   assert.equal(await page.locator('#export-menu #output-path').count(), 1, 'Animation output path belongs to the export dialog.');
   assert.equal(await page.locator('#toolchain-directories').isVisible(), false);
   assert.deepEqual(await getQueue(), []);
+  await openDialog();
+  assert.equal(await page.locator('#export-model-only').isDisabled(), true, 'Rest-pose export needs a loaded model, not a queue entry.');
+  await closeDialog();
   await page.locator('#root-path').fill(assets); await page.locator('#scan-root').click();
   await page.waitForFunction(() => document.querySelector('#clip-count').textContent === '3');
   await page.evaluate(async () => {
@@ -168,7 +169,45 @@ async function stopBackend() {
   await page.waitForFunction(() => window.qaViewport?.models.length === 2 && document.querySelector('#viewport-loading').hidden);
   assert.equal(await page.locator('#animation-set-name').inputValue(), '', 'Loading an entity starts with a blank nickname.');
   assert.equal(await page.locator('#animation-set-name').getAttribute('placeholder'), 'Animation nickname');
+  await openDialog();
+  assert.equal(await page.locator('#export-model-only').isEnabled(), true);
+  assert.equal(await page.locator('#create-stager-rig').isDisabled(), true);
+  assert.equal(await page.locator('#export-model-name').innerText(), 'Gameplay1P_model.c4d');
+  await page.locator('#output-path').fill(output); await page.locator('#output-path').blur();
+  await page.locator('#export-model-only').click();
+  await until(() => Boolean(releaseModel), 'model-only native response');
+  assert.equal(await page.locator('#export-model-only').isDisabled(), true);
+  assert.equal(await page.locator('#output-path').isDisabled(), true);
+  assert.equal(await page.locator('#create-stager-rig').isDisabled(), true);
+  assert.equal((await page.evaluate(() => window.whitehoundPrepareClose())).busy, true);
+  assert.deepEqual(modelRequests[0], [entity, 'Gameplay1P_model', output,
+    {rootPath:assets, includeMesh:true, bakeTextures:true, objectNames:{}}]);
+  releaseModel(); releaseModel = null;
+  await page.waitForFunction(() => document.querySelector('#export-queue-status').textContent.startsWith('Model saved without animation:'));
+  assert.equal(await page.locator('#export-queue-status').innerText(), `Model saved without animation: ${path.join(output,'Gameplay1P_model.c4d')}`);
+  assert.equal(await page.locator('#export-model-warnings').isVisible(), true);
+  assert.equal(await page.locator('#export-model-warnings').evaluate(details => details.open), false, 'Warnings start collapsed.');
+  await page.locator('#export-model-warnings > summary').click();
+  assert.deepEqual(await page.locator('#export-model-warning-list li').allTextContents(), modelWarnings);
+  assert.equal(await page.locator('#export-model-warning-list').isVisible(), true, 'Full warning text is available in the disclosure.');
+  await page.locator('#export-model-warnings > summary').click();
+  assert.deepEqual(await getQueue(), []);
+  assert.equal(saveRequests.length, 0, 'Rest-pose export never adds a temporary animation queue entry.');
+  await page.screenshot({path:path.join(scratch,'export-model.png')});
+  await closeDialog();
   await choose(armsA, 'model-0');
+  const previewBeforeModel = await page.evaluate(() => ({assignments:window.qaViewport.assignments.map(row => [row.modelId,row.clip.path]),frame:document.querySelector('#frame-input').value}));
+  await openDialog();
+  await page.locator('#export-model-only').click();
+  await until(() => modelRequests.length === 2 && Boolean(releaseModel), 'model export with a preview clip assigned');
+  assert.equal(await page.locator('#export-model-warnings').isVisible(), false, 'A new model export clears previous warnings.');
+  assert.equal(await page.locator('#export-model-warning-list li').count(), 0);
+  releaseModel(); releaseModel = null;
+  await page.waitForFunction(() => !document.querySelector('#export-model-only').disabled);
+  assert.equal(await page.locator('#export-model-warnings').isVisible(), false);
+  assert.deepEqual(modelRequests[1], modelRequests[0], 'Preview clip assignments never enter a rest-pose export.');
+  assert.deepEqual(await page.evaluate(() => ({assignments:window.qaViewport.assignments.map(row => [row.modelId,row.clip.path]),frame:document.querySelector('#frame-input').value})), previewBeforeModel);
+  await closeDialog();
   await openAnimationSetup(page);
   await page.locator('#export-animation-set').click();
   assert.match(await page.locator('#animation-set-export-status').innerText(), /Enter a nickname/);
@@ -193,10 +232,10 @@ async function stopBackend() {
   assert.equal(literalPrefix.motionClipName, 'Gameplay1P_Reload');
   assert.notEqual(literalPrefix.id, single.id, 'Distinct motion nicknames are not deduplicated solely by filename.');
   await openDialog();
-  const rigTab = page.getByRole('tab', {name:'Stager rig', exact:true});
-  const filesTab = page.getByRole('tab', {name:'Cinema export', exact:true});
-  assert.equal(await rigTab.getAttribute('aria-selected'), 'true');
-  assert.equal(await page.locator('#output-path').isVisible(), false);
+  assert.equal(await page.locator('#export-menu [role="tab"], #export-selected, #fbx-mesh, #fbx-root-motion').count(), 0);
+  assert.equal(await page.locator('#output-path').isVisible(), true);
+  assert.equal(await page.locator('#export-model-only').isVisible(), true);
+  assert.equal(await page.locator('#open-export-output').isVisible(), true);
   assert.equal(await page.locator('#create-stager-rig').isVisible(), true);
   assert.equal(await queueRow(single.id).locator('.export-queue-name').innerText(), 'Reload');
   await queueRow(literalPrefix.id).locator('.export-queue-remove').click();
@@ -204,7 +243,7 @@ async function stopBackend() {
   assert.deepEqual(await getQueue(), [single], 'Removing a differently named motion snapshot keeps the original intact.');
   assert.equal(await selection(single.id).isChecked(), false);
   assert.match(await queueRow(single.id).innerText(), /Gameplay1P\.owentity · 1 assigned animation/);
-  assert.equal(await page.locator('#export-selected').isDisabled(), true);
+  assert.equal(await page.locator('#create-stager-rig').isDisabled(), true);
   await closeDialog();
   await choose(gun, 'model-1');
   assert.equal(await page.locator('#timeline').getAttribute('max'), '90', 'The combined preview retains the longest clip.');
@@ -250,51 +289,44 @@ async function stopBackend() {
     'Selecting an export with Space keeps keyboard focus on the same checkbox.');
   assert.equal(await page.locator('#export-queue-summary').innerText(), '1 of 3 selected');
   const inserts = [];
-  let legacyFailure = true;
+  let legacyFailure = true, holdRig = false, rejectRig = false;
   await page.route('**/api/stager_rig_destination', route => route.fulfill({json:{ok:true,data:{
     instance:'test-instance',documentId:'doc-id',documentName:'Watchpoint test.c4d',motionTargetName:'Joints',
     cameras:[{name:'POV Camera',id:'camera-id'}],rootMotionObjects:[{name:'Locomotion',id:'node-3'}],
     existingRigs:{actor:{needsRepair:true}},
   }}}));
-  await page.route('**/api/create_stager_rig', route => {
+  await page.route('**/api/create_stager_rig', async route => {
     if (legacyFailure) {
       legacyFailure = false;
       return route.fulfill({json:{ok:false,error:'The registered rig or its Motion System target is missing. Restore it before importing.'}});
     }
     inserts.push(route.request().postDataJSON()[0]);
+    if (holdRig) await new Promise(resolve => {releaseRig = resolve;});
+    if (rejectRig) return route.fulfill({json:{ok:false,error:'Cinema 4D destination is no longer available.'}});
     return route.fulfill({json:{ok:true,data:{repairedRegistration:true,warnings:['Test import warning']}}});
   });
   await page.locator('#create-stager-rig').click();
   await page.waitForFunction(() => !document.querySelector('#stager-insert').disabled);
   assert.equal(await page.locator('#stager-document').innerText(), 'Watchpoint test.c4d');
   assert.equal(await page.locator('#stager-camera').inputValue(), 'camera-id');
-  assert.equal(await page.getByLabel('Input for Reload').inputValue(), 'KeyR');
+  assert.equal(await page.locator('[aria-label^="Role for"], [aria-label^="Input for"], #stager-sources').count(), 0);
+  assert.match(await page.locator('#stager-source-summary').innerText(), /1 selected animation.*one rig.*Assign Idle and controls in Stager/);
   await page.locator('#stager-kind').selectOption('actor');
   assert.equal(await page.locator('#stager-target').innerText(), 'Joints');
   assert.equal(await page.locator('#stager-insert').innerText(), 'Repair rig');
   assert.equal(await page.locator('#stager-root-motion, #stager-root-label').count(), 0);
-  await page.getByLabel('Role for Reload').selectOption('idle');
   await page.locator('#stager-insert').click();
   await page.waitForFunction(() => document.querySelector('#stager-status').classList.contains('error'));
-  assert.match(await page.locator('#stager-status').innerText(), /restore it before importing.*C4D Bridge 0\.7\.14.*Stager 0\.19\.1/i);
+  assert.match(await page.locator('#stager-status').innerText(), /restore it before importing.*C4D Bridge.*Stager/i);
   await page.locator('#stager-insert').click();
   await page.waitForFunction(() => !document.querySelector('#stager-rig-dialog').open);
   assert.deepEqual(inserts, [{instance:'test-instance',documentId:'doc-id',kind:'actor',cameraId:'',
-    rootMotionId:'',actions:[{id:single.id,role:'idle',binding:'',edge:'press'}]}]);
+    rootMotionId:'',actions:[{id:single.id}]}]);
   assert.match(await page.locator('#export-queue-status').innerText(), /registration repaired in Watchpoint test\.c4d.*Refresh scene/);
   assert.equal(await page.locator('#stager-warnings').isVisible(), true);
-  await rigTab.focus();
-  await page.keyboard.press('ArrowRight');
-  assert.equal(await filesTab.getAttribute('aria-selected'), 'true');
-  assert.equal(await filesTab.evaluate(tab => document.activeElement === tab), true);
-  assert.equal(await selection(single.id).isChecked(), true);
-  assert.equal(await queueRow(single.id).locator('.export-queue-name').innerText(), 'Gameplay1P_Reload.c4d');
-  assert.equal(await page.locator('#create-stager-rig').isVisible(), false);
-  assert.equal(await page.locator('#stager-warnings').isVisible(), false);
-  await page.keyboard.press('Home');
-  assert.equal(await page.locator('#stager-warnings').isVisible(), true);
-  await page.keyboard.press('End');
-  assert.equal(await page.locator('#export-selected').isEnabled(), true);
+  assert.equal(await selection(single.id).isChecked(), true, 'Rig import preserves the selection for a deliberate update.');
+  assert.equal(await queueRow(single.id).locator('.export-queue-name').innerText(), 'Reload');
+  assert.equal(await page.locator('#create-stager-rig').isEnabled(), true);
   await page.locator('#output-path').fill(output); await page.locator('#output-path').blur();
   await page.waitForFunction(async expected => {const result = await window.pywebview.api.bootstrap();
     return result.ok && result.data.outputFolder === expected;}, output);
@@ -316,60 +348,56 @@ async function stopBackend() {
   assert.deepEqual(await page.locator('.export-queue-check').evaluateAll(checks => checks.map(check => check.checked)), [false,false,false],
     'Restoring a queue does not silently opt saved entries into writing files.');
   assert.equal(await page.locator('#output-path').inputValue(), output);
-  await filesTab.click();
-  assert.equal(await page.locator('#export-selected').isDisabled(), true);
+  assert.equal(await page.locator('#create-stager-rig').isDisabled(), true);
   await selection(single.id).check(); await selection(changed.id).check();
-  await page.locator('#export-selected').click();
-  await until(() => Boolean(releaseExport), 'first queued native response');
+  holdRig = true;
+  await page.locator('#create-stager-rig').click();
+  await page.waitForFunction(() => !document.querySelector('#stager-insert').disabled);
+  assert.match(await page.locator('#stager-source-summary').innerText(), /2 selected animations.*one rig/);
+  await page.screenshot({path:path.join(scratch,'rig-review.png')});
+  // POV keeps camera selection, but no role, Idle, or input binding is required.
+  await page.locator('#stager-insert').click();
+  await until(() => Boolean(releaseRig), 'combined rig import response');
+  assert.deepEqual(inserts.at(-1), {instance:'test-instance',documentId:'doc-id',kind:'pov',cameraId:'camera-id',
+    rootMotionId:'',actions:[{id:single.id},{id:changed.id}]});
   const closing = await page.evaluate(() => window.whitehoundPrepareClose());
   assert.equal(closing.ok, false);
-  assert.equal(closing.busy, true, 'Closing during a batch returns promptly and leaves the app usable.');
-  assert.equal(await page.locator('#close-export-menu').isEnabled(), true);
-  assert.equal(await page.locator('#export-selected').isDisabled(), true);
+  assert.equal(closing.busy, true, 'Closing during a native import returns promptly and leaves the app usable.');
+  assert.equal(await page.locator('#stager-insert').isDisabled(), true);
+  assert.equal(await page.locator('#stager-cancel').isDisabled(), true);
   assert.equal(await selection(pair.id).isDisabled(), true);
   assert.equal(await page.locator('#output-path').isDisabled(), true);
-  assert.equal(await queueRow(single.id).locator('.export-queue-state').innerText(), 'Exporting…');
-  await pause(250); assert.equal(runRequests.length, 1, 'A second job cannot begin before the first has completed.');
-  assert.equal(runRequests[0][0], single.id);
-  assert.equal(runRequests[0][1], output);
-  assert.equal(runRequests[0][2].includeMesh, true);
-  assert.equal(runRequests[0][2].bakeTextures, true);
-  assert.equal(runRequests[0][2].rootMotion, true);
-  assert.equal(runRequests[0][2].clipEnabled, false);
-  assert.equal(runRequests[0][2].c4dEnabled, true);
-  assert.equal('lockRoot' in runRequests[0][2], false);
-  releaseExport(); releaseExport = null;
-  await page.waitForFunction(() => document.querySelector('#export-queue-status').textContent === '2 completed.');
-  assert.deepEqual(runRequests.map(args => args[0]), [single.id,changed.id], 'Only checked entries are sent, in queue order.');
-  assert.equal(maximumActiveRuns, 1);
-  assert.equal(await queueRow(single.id).locator('.export-queue-state').innerText(), 'Completed');
-  assert.equal(await queueRow(changed.id).locator('.export-queue-state').innerText(), 'Completed');
-  assert.equal(await queueRow(pair.id).locator('.export-queue-state').innerText(), 'Ready');
-  assert.equal(await selection(single.id).isChecked(), false);
-  assert.equal(await selection(changed.id).isChecked(), false);
-  assert.equal(filesBelow(output).length, 0, 'Successful native responses above were explicitly simulated; no output file is claimed.');
-
-  simulateSuccess = false;
-  await selection(pair.id).check(); await page.locator('#export-selected').click();
-  await page.waitForFunction(() => document.querySelector('#export-queue-status').textContent.startsWith('0 completed · 1 failed.'));
-  assert.equal(runRequests.at(-1)[0], pair.id);
-  assert.equal(await queueRow(pair.id).locator('.export-queue-state').innerText(), 'Failed');
-  assert.match(await page.locator('#export-queue-status').innerText(), /Cinema 4D|Avolition C4D Bridge/);
+  assert.equal(inserts.length, 2, 'Both selected setups are sent in one rig import, never individual file exports.');
+  releaseRig(); releaseRig = null; holdRig = false;
+  await page.waitForFunction(() => !document.querySelector('#stager-rig-dialog').open);
+  assert.equal(await selection(single.id).isChecked(), true);
+  assert.equal(await selection(changed.id).isChecked(), true);
+  assert.equal(filesBelow(output).length, 0, 'Native responses were explicitly simulated; no output file is claimed.');
+  assert.deepEqual(runRequests, [], 'The unified manager never exports a mesh separately for each animation.');
+  await selection(single.id).uncheck(); await selection(changed.id).uncheck(); await selection(pair.id).check();
+  rejectRig = true;
+  await page.locator('#create-stager-rig').click();
+  await page.waitForFunction(() => !document.querySelector('#stager-insert').disabled);
+  await page.locator('#stager-insert').click();
+  await page.waitForFunction(() => document.querySelector('#stager-status').classList.contains('error'));
+  assert.match(await page.locator('#stager-status').innerText(), /destination is no longer available/);
+  assert.equal(await page.locator('#stager-insert').isEnabled(), true, 'A failed import can be explicitly retried.');
+  await page.locator('#stager-cancel').click();
+  await page.waitForFunction(() => !document.querySelector('#create-stager-rig').disabled);
   assert.equal(await selection(pair.id).isChecked(), true, 'Failed work remains selected for an explicit retry.');
-  assert.equal(await page.locator('#export-selected').isDisabled(), false);
-  assert.equal(filesBelow(output).filter(file => /\.(c4d|owanimclip|fbx)$/i.test(file)).length, 0);
   assert.equal(filesBelow(bridge).filter(file => /request\.json$/.test(file)).length, 0, 'No job was sent to a native Cinema instance.');
-  await page.screenshot({path:path.join(scratch,'export-queue-failure.png')});
+  await page.screenshot({path:path.join(scratch,'unified-export-manager.png')});
   await queueRow(pair.id).locator('.export-queue-remove').click();
   await page.waitForFunction(() => document.querySelectorAll('.export-queue-row').length === 2);
   assert.deepEqual(await getQueue(), [single,changed], 'Removing an entry changes the real saved queue.');
   assert.deepEqual(legacyExportRequests, [], 'The renderer never invokes legacy auto-export APIs.');
   assert.deepEqual(sourceHashes(), originals, 'Naming, queueing, previewing and failed export leave source bytes unchanged.');
   assert.deepEqual(errors, []);
-  Object.assign(report, {passed:true,saveRequests:saveRequests.length,runRequests:runRequests.length,
+  Object.assign(report, {passed:true,saveRequests:saveRequests.length,runRequests:runRequests.length,modelRequests:modelRequests.length,
+    modelOnlyWithoutQueue:true,modelOnlyIncludesMesh:true,modelOnlyPreservesPreview:true,collapsedModelWarnings:true,
     wholeEntitySnapshots:true,singleAndMultipleAssignments:true,noNameBlurExport:true,
     immutableSnapshots:true,objectNamesCaptured:true,awaitsPendingRename:true,realRestartPersistence:true,initialAndRestoredUnchecked:true,
-    selectedOnlySequential:true,maximumActiveRuns,honestDisconnectedBridgeFailure:true,
+    oneRigRequestForMultipleSources:true,noRoleOrIdleRequirement:true,failedImportRetainsSelection:true,unifiedManager:true,
     removalPersisted:true,sourceFilesUnchanged:true,oldControlsRemoved:true,searchSortSharedGroup:true,
     nicknameStartsAndResetsBlank:true,exactMotionClipNames:['Reload','ADS_Up_日本語','Gameplay1P_changed'],
     motionClipNameIndependentOfFilename:true,distinctNicknamesSharingFilenamePreserved:true});
@@ -378,8 +406,9 @@ async function stopBackend() {
   report.error = String(error.stack || error); report.serverLog = serverLog;
   console.error(error); process.exitCode = 1;
 }).finally(async () => {
-  releaseExport?.();
+  releaseRig?.();
   releaseRename?.();
+  releaseModel?.();
   fs.writeFileSync(path.join(scratch,'report.json'), JSON.stringify(report,null,2));
   await browser?.close(); await stopBackend();
 });

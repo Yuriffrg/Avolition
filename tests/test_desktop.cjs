@@ -78,7 +78,7 @@ async function launch() {
   assert.equal(native.nodeIntegration, false);
   assert.equal(await page.title(), 'Avolition');
   assert.equal(await page.locator('#app-logo, .avolition-empty-logo, .empty-note').count(), 0);
-  assert.equal(await page.locator('.local-badge .version').innerText(), 'v0.8.35');
+  assert.equal(await page.locator('.local-badge .version').innerText(), 'v0.8.39');
   assert.equal(await page.locator('#clip-notes').count(), 0);
   assert.equal(await page.locator('#export-fbx, #fbx-up-axis').count(), 0);
   assert.equal(await page.locator('#clip-name, #export-clip, #export-c4d, #track-groups, #track-count-filter').count(), 0);
@@ -92,7 +92,7 @@ async function launch() {
   for (const selector of ['#browse-root', '#browse-output']) assert.equal(await page.locator(selector).isEnabled(), true);
   assert.equal(await page.locator('#browse-entity').count(), 0);
   for (const selector of ['#show-textures', '#show-grid']) assert.equal(await page.locator(selector).isChecked(), true);
-  for (const selector of ['#show-skeleton', '#lock-root', '#show-wireframe']) assert.equal(await page.locator(selector).isChecked(), false);
+  for (const selector of ['#show-skeleton', '#show-wireframe']) assert.equal(await page.locator(selector).isChecked(), false);
   assert.equal(await page.locator('#close-app').isHidden(), true);
   const isolated = await page.evaluate(async () => ({require:typeof require, process:typeof process,
     browserMode:(await window.pywebview.api.bootstrap()).data.browserMode,
@@ -122,7 +122,7 @@ async function closeNative() {
   assert.deepEqual(initialQueue, []);
   await page.locator('#fbx-options-button').dispatchEvent('click');
   assert.equal(await page.locator('#export-menu').isVisible(), true);
-  assert.equal(await page.locator('#export-selected').isDisabled(), true);
+  assert.equal(await page.locator('#create-stager-rig').isDisabled(), true);
   assert.equal(await page.locator('#export-queue-list .export-queue-row').count(), 0);
   await page.locator('#close-export-menu').dispatchEvent('click');
   assert.equal(await page.locator('#objects-button, #objects-menu[popover]').count(), 0);
@@ -146,7 +146,6 @@ async function closeNative() {
   report.duplicateFiltering = {defaultOn:true, uniqueClips:3, sourceFiles:4, toggled:true};
   assert.equal(await page.locator('#root-path').inputValue(), assets);
   await page.locator('#fbx-options-button').dispatchEvent('click');
-  await page.locator('#export-files-tab').click();
   await picker('#browse-output', output);
   await until(async () => await page.locator('#output-path').inputValue() === output, 'Native output picker');
   await page.locator('#close-export-menu').dispatchEvent('click');
@@ -286,8 +285,7 @@ async function closeNative() {
   await page.locator('#output-path').fill(output);
   await page.locator('#output-path').press('Enter');
   await page.waitForFunction(() => document.querySelector('#output-help').hidden);
-  assert.equal(await page.locator('#fbx-root-motion').isChecked(), true);
-  await page.locator('#export-files-panel .export-menu-settings > summary').dispatchEvent('click');
+  assert.equal(await page.locator('#fbx-root-motion, #fbx-mesh').count(), 0);
   await page.locator('#fbx-textures').dispatchEvent('click');
   assert.equal(await page.locator('#fbx-textures').isChecked(), false);
   await page.locator('#close-export-menu').dispatchEvent('click');
@@ -303,11 +301,11 @@ async function closeNative() {
   const queueName = 'PreviewRobot_'+nickname;
   assert.equal(await page.locator('#favorite-clip, #favorites-filter, .clip-favorite').count(), 0);
   await page.locator('#clip-sort').selectOption('nicknamed-first');
-  // Both preview options reset to off when reopening, even after enabling them.
+  // Skeleton resets to off when reopening, even after enabling it.
   // Use the real checkbox default action/change handler, as with the native
   // picker buttons above: this QA window is hidden and cannot route OS clicks
   // reliably to controls in the scrolled lower panel.
-  for (const selector of ['#show-skeleton', '#lock-root']) {
+  for (const selector of ['#show-skeleton']) {
     assert.equal(await page.locator(selector).isChecked(), false);
     await page.locator(selector).dispatchEvent('click');
     assert.equal(await page.locator(selector).isChecked(), true);
@@ -328,11 +326,11 @@ async function closeNative() {
   assert.equal(fs.existsSync(output) && fs.readdirSync(output).length>0, false, 'Adding a queue entry writes no exports.');
   await page.locator('#fbx-options-button').dispatchEvent('click');
   assert.equal(await page.locator('.export-queue-check').isChecked(), false);
-  assert.equal(await page.locator('#export-selected').isDisabled(), true);
-  assert.equal(await page.locator('.export-queue-name').innerText(), queueName+'.c4d');
+  assert.equal(await page.locator('#create-stager-rig').isDisabled(), true);
+  assert.equal(await page.locator('.export-queue-name').innerText(), nickname);
   assert.match(await page.locator('.export-queue-assignment').innerText(), /1 assigned animation/);
   await page.locator('.export-queue-check').dispatchEvent('click');
-  assert.equal(await page.locator('#export-selected').isEnabled(), true);
+  assert.equal(await page.locator('#create-stager-rig').isEnabled(), true);
   if (process.env.WHITEHOUND_CAPTURE_HIDDEN === '1') {
     await page.screenshot({path:path.join(scratch, 'native-export-queue.png'), timeout:5000});
     report.queueScreenshot = path.join(scratch, 'native-export-queue.png');
@@ -363,14 +361,13 @@ async function closeNative() {
   assert.equal(await page.locator('#output-path').inputValue(), output);
   assert.equal(await page.locator('#clip-sort').inputValue(), 'nicknamed-first');
   await page.locator('#fbx-options-button').dispatchEvent('click');
-  await page.locator('#export-files-tab').click();
   assert.equal(await page.locator('#export-queue-list .export-queue-row').count(), 1);
-  assert.equal(await page.locator('.export-queue-name').innerText(), queueName+'.c4d');
+  assert.equal(await page.locator('.export-queue-name').innerText(), nickname);
   assert.equal(await page.locator('.export-queue-check').isChecked(), false, 'Queue selection is session-only and restores unchecked.');
-  assert.equal(await page.locator('#export-selected').isDisabled(), true);
+  assert.equal(await page.locator('#create-stager-rig').isDisabled(), true);
   assert.equal(await page.locator('#export-queue-summary').innerText(), '0 of 1 selected');
   assert.equal(await page.locator('#fbx-textures').isChecked(), false);
-  assert.equal(await page.locator('#fbx-root-motion').isChecked(), true);
+  assert.equal(await page.locator('#fbx-root-motion, #fbx-mesh').count(), 0);
   await page.locator('#close-export-menu').dispatchEvent('click');
   await page.locator('#scan-root').dispatchEvent('click');
   await page.waitForFunction(() => document.querySelector('#clip-count').textContent==='3');

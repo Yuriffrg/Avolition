@@ -16,7 +16,7 @@ const MaxRequestChars = 100000
 // Methods is the public API surface, kept identical to API_METHODS in app.py.
 // Anything else is rejected before dispatch, exactly as the Python core does.
 var Methods = []string{
-	"bootstrap", "browse_root", "browse_output", "set_output_folder", "set_export_settings", "export_animation", "export_animation_set", "c4d_status",
+	"bootstrap", "browse_root", "browse_output", "set_output_folder", "set_export_settings", "export_animation", "export_animation_set", "export_model", "c4d_status",
 	"browse_entity", "scan_root", "load_entity", "preview_entity", "release_entity_preview", "load_texture", "load_animation", "save_annotation", "ping", "close_app",
 	"workflow_settings", "use_library_directory", "browse_workflow_directory", "open_toolchain_output",
 	"toolchain_status", "toolchain_check", "toolchain_install", "toolchain_validate", "toolchain_list",

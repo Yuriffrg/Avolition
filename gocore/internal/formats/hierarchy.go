@@ -115,7 +115,7 @@ func BuildExportHierarchy(asset *Asset) ([]Node, error) {
 				}
 				for index, mesh := range model.Meshes {
 					add(Node{ID: mid + ":mesh:" + strconv.Itoa(index), Type: "mesh", Name: mesh.Name,
-						ParentID: group, ModelID: mid, Matrix: Identity, MeshIndex: ptr(index)})
+						ParentID: group, ModelID: mid, Matrix: Identity, MeshIndex: ptr(index), SourceMeshIndex: mesh.SourceMeshIndex})
 				}
 			}
 			states[mid] = &hierarchyState{entity: entityID, model: group, bones: boneIDs}

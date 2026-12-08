@@ -182,10 +182,10 @@ async function until(check, description, milliseconds=20000) {
   await page.locator('#export-animation-set').click();
   await page.waitForFunction(() => document.querySelector('#animation-set-export-status').textContent.startsWith('Added to export list:') && !document.querySelector('#export-animation-set').disabled);
   assert.equal(queueRequests.length, 1);
-  assert.deepEqual(queueRequests[0], {name:'Gameplay1P_gun_only', entityPath:path.join(assets,'Gameplay1P.owentity'), rootPath:assets,
+  assert.deepEqual(queueRequests[0], {name:'Gameplay1P_gun_only', motionClipName:'gun_only', objectNames:{}, entityPath:path.join(assets,'Gameplay1P.owentity'), rootPath:assets,
     assignments:[{modelId:'model-1',clipPath:source('001_Wave')}]});
   const firstSaved = structuredClone(savedEntries[0]);
-  assert.equal(await page.locator('#animation-set-name').inputValue(), 'Gameplay1P_', 'Add resets the name for the next setup.');
+  assert.equal(await page.locator('#animation-set-name').inputValue(), '', 'Add resets the name for the next setup.');
   assert.equal(sceneRequests.length, 0, 'Adding one object never exports implicitly.');
 
   // The same source may animate both objects; adding again stores an independent
@@ -198,7 +198,7 @@ async function until(check, description, milliseconds=20000) {
   await page.locator('#animation-set-name').press('Enter');
   await page.waitForFunction(() => document.querySelector('#animation-set-export-status').textContent.includes('Added to export list: Gameplay1P_reload.c4d') && !document.querySelector('#export-animation-set').disabled);
   assert.equal(queueRequests.length, 2);
-  assert.deepEqual(queueRequests[1], {name:'Gameplay1P_reload', entityPath:path.join(assets,'Gameplay1P.owentity'), rootPath:assets,
+  assert.deepEqual(queueRequests[1], {name:'Gameplay1P_reload', motionClipName:'reload', objectNames:{}, entityPath:path.join(assets,'Gameplay1P.owentity'), rootPath:assets,
     assignments:[{modelId:'model-1',clipPath:source('001_Wave')}, {modelId:'model-0',clipPath:source('001_Wave')}]});
   assert.equal(savedEntries.length, 2);
   assert.deepEqual(savedEntries[0], firstSaved, 'A later setup cannot mutate the stored first snapshot.');
@@ -206,7 +206,7 @@ async function until(check, description, milliseconds=20000) {
   await page.locator('#fbx-options-button').click();
   assert.equal(await page.locator('.export-queue-row').count(), 2);
   assert.equal(await page.locator('.export-queue-check:checked').count(), 0, 'New entries require explicit export selection.');
-  assert.equal(await page.locator('#export-selected').isDisabled(), true);
+  assert.equal(await page.locator('#create-stager-rig').isDisabled(), true);
   assert.match(await page.locator('.export-queue-assignment').first().innerText(), /1 assigned animation/);
   assert.match(await page.locator('.export-queue-assignment').last().innerText(), /2 assigned animations/);
   await page.locator('#close-export-menu').click();
@@ -236,6 +236,8 @@ async function until(check, description, milliseconds=20000) {
   assert.equal(await page.locator('#toolchain-directories').isVisible(),false);
   report.animationEvidenceRemoved=true;
   await page.locator('#tab-animations').focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('#workflow-maps').isVisible(),true);
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('#workflow-toolchain').isVisible(),true);
   assert.equal(await page.locator('#toolchain-directories').isVisible(),true);

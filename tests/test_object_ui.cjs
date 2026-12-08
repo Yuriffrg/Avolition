@@ -61,7 +61,7 @@ const {spawn} = require('node:child_process');
     assert.equal(await page.locator('.object-model-row input').first().evaluate(input => input.indeterminate), true);
     await page.locator('#show-wireframe').check();
     await page.locator('#show-skeleton').check();
-    await page.locator('#lock-root').check();
+    assert.equal(await page.locator('#lock-root').count(), 0);
     await page.locator('#show-textures').uncheck();
     for (let index=0; index<2; index++) {
       await page.locator('.clip-row').nth(index).click();

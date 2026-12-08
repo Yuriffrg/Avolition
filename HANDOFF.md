@@ -1,3 +1,32 @@
+# Avolition 0.8.39 and C4D Bridge 0.7.16
+
+Export Manager is a single panel: selected named setups, output folder, Bake textures, Export model without animation and primary Create Stager rig. Role/input selectors and per-entry animated-file export are removed from the UI; existing file-export backend APIs remain supported. The renderer sends only selected setup IDs. Go validates shared rig identity and creates sourceLibrary=true requests with unassigned actions; review and transport require stagerSourceLibrary capability.
+
+The bridge builds geometry/skins once, validates each source on the shared rig, freezes its evaluated first-frame local transforms and removes the temporary validation clip. Imported libraries retain all native sources and one Motion System on Joints, with no assigned roles or active clips. No-IDLE imports use the separate Stager 0.25.1 optional source_library registration extension (REGISTRATION_SOURCE_LIBRARY_VERSION=1). Native object/source links and stable identities persist. Older explicit-role callers keep their prior behavior. Existing assignments, bindings and editable clips are preserved during re-import. Incomplete Actors remain editable in Stager; performing still requires an assigned Idle.
+
+Static no-track exports name the primary model skeleton Joints, including directly selected models. Nested attachment skeleton names stay intact for hierarchy compatibility. Stager remains a separate source tree and package.
+
+# Avolition 0.8.38
+
+Cinema export provides Export model without animation for the currently loaded entity or direct model. It works with an empty queue and ignores preview animation assignments. The renderer captures the source, root, filename and object names, waits for pending renames, and uses the same output/texture controls. Mesh export is always enabled for this action. The independent export promise participates in busy/close protection without adding or editing queue entries.
+
+The new export_model(entity_path, scene_name, output_folder, options) API is wired through Electron, Go protocol/dispatch and the Python reference. MakeModelPayload/make_model_payload emits the complete normalized rest hierarchy, tracks=[], motionClip=false. It preserves native hierarchy cleanup, skins, attachments and materials and supports direct rigid models without a skeleton. Existing output collision checks, transactional texture/file publication and export accounting are reused. No animation file is read. Bridge 0.7.15 already supports this static path and is unchanged; no plugin replacement is required.
+
+# Avolition 0.8.37 and C4D Bridge 0.7.15
+
+Complete Gameplay3P entity exports run native hierarchy cleanup immediately after object construction, before skin binding or animation. Only empty source entity/model nulls without children, tags or tracks are removed. The primary model replaces its entity wrapper and is named Hero_Gameplay3P; nonempty sibling attachments are retained under it with unchanged world transforms. Composed transforms are validated before reparenting; unsafe shear retains the wrapper with a warning. Original object IDs are retained for Stager mapping. Source graph children are considered for action-only builds so omitting geometry does not change the retained IDs. Gameplay1P continues using its separate optimizer and hero-only root name; maps and directly selected models retain their hierarchy.
+
+Every new Motion System owner is named Joints before cloning its source. Native ID_MT_TAG_SHOWGHOSTS is False and save/reopen verification includes that setting. Source nicknames, frame timing, position/rotation curves and zero-scale-key policy are unchanged. The Go destination review now predicts Joints. Existing registered rigs retain artist-edited hierarchy and names on re-import. Stager remains a separate application and is not bundled or modified.
+
+The native bridge bundle now includes c4d_cleanup.py. Install Bridge 0.7.15 to receive these changes; the Desktop app alone cannot change an already loaded Cinema plugin.
+
+# Avolition 0.8.36
+
+Gameplay1P entity loading now uses the explicit material look and keeps complete triangle-connected components influenced by either clavicle branch. The Go runtime and Python reference apply the same selection before building the export hierarchy, so Animations, Browse models and Cinema export use matching geometry. Retained vertex data and weights are copied exactly. Mixed arm/body components and child weapons are preserved. Saved mesh names use original source indices. Gameplay3P and direct model loading retain their existing behavior. Missing look or clavicle metadata produces a warning and retains source geometry.
+
+POV payloads sample the retained skin and attachment joints and all their ancestors. Discarded facial/body tracks no longer cause unrelated scale errors. The original transform evaluator, skeleton identity and strict validation are preserved. In-place is removed from the UI and preview root motion is enabled. Avolition C4D Bridge stays at 0.7.14.
+
+Juno clip 00000000F6C3 still has unsupported nonuniform shear on retained arm joint bone_2F4F at frame 32. This is distinct from removed body geometry. The exporter continues to reject that deformation under the existing no-scale-key policy.
 # Avolition 0.8.35 and C4D Bridge 0.7.14
 
 Built from the 0.8.34 release baseline. Export Manager calls individual file export Cinema export. Stager rig creation uses its Motion System target as the root-motion object automatically. The Actor override control has been removed. Stager remains independently developed and packaged.

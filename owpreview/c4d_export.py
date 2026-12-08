@@ -5,6 +5,21 @@ import numpy as np
 from .export_pose import PoseEvaluator, decompose
 
 
+def make_model_payload(asset, materials, *, name='Model'):
+    """Keep the complete rest hierarchy without reading or sampling an animation."""
+    from .c4d_scene import _ordered_graph, _asset_models
+    if not asset.get('exportHierarchy'):
+        raise ValueError('Entity hierarchy metadata is missing. Reload the entity before C4D export.')
+    _ordered_graph(asset['exportHierarchy'])
+    _asset_models(asset)
+    native = _normalized_normal_asset(asset)
+    gameplay_1p, hero = source_identity(asset.get('path'))
+    return {'version': 1, 'asset': native, 'materials': materials,
+            'warnings': list(native.get('warnings', [])), 'includeMesh': True, 'name': name,
+            'motionClip': False, 'motionClipName': '', 'gameplay1P': gameplay_1p, 'heroName': hero,
+            'animation': {'fps': 30, 'lastFrame': 0, 'tracks': [], 'matchedBones': 0}}
+
+
 def source_identity(source_path):
     """Read source identity independently of display names and host path syntax."""
     parts = [part for part in str(source_path or '').replace('\\', '/').split('/') if part]
@@ -212,10 +227,11 @@ def make_payload(asset, clip, materials, *, include_mesh=True, root_motion=True,
         raise ValueError('Entity hierarchy metadata is missing. Reload the entity before C4D export.')
     native_asset = _normalized_normal_asset(asset) if include_mesh else asset
     evaluator = PoseEvaluator(selected['bones'], clip.get('bones', []))
-    tracks = [{'modelId': selected['id'], 'boneIndex': i, 'frames': []} for i in range(len(selected['bones']))]
+    tracks = [{'modelId': selected['id'], 'boneIndex': i, 'frames': []} for i in _sampled_bone_indices(asset, selected)]
     for frame in range(last+1):
         pose = evaluator.evaluate(frame, lock_root=not root_motion)
-        for i, track in enumerate(tracks):
+        for track in tracks:
+            i = track['boneIndex']
             parent = evaluator.parents[i]
             local = pose['world'][i] if parent < 0 else np.linalg.inv(pose['world'][parent]) @ pose['world'][i]
             try:
@@ -233,6 +249,34 @@ def make_payload(asset, clip, materials, *, include_mesh=True, root_motion=True,
             'motionClipName': motion_clip_name or clip_name or clip.get('name', 'Animation'),
             'gameplay1P': gameplay_1p, 'heroName': hero_name,
             'animation': {'fps': fps, 'lastFrame': last, 'tracks': tracks, 'matchedBones': matched}}
+
+
+def _sampled_bone_indices(asset, model):
+    """Skip discarded POV branches while keeping all influencing ancestors."""
+    all_indices = list(range(len(model['bones'])))
+    pov, _ = source_identity(asset.get('path'))
+    if not pov or model['id'] != asset['models'][0]['id'] or not model.get('meshes'):
+        return all_indices
+    weighted = set()
+    for mesh in model['meshes']:
+        joints, weights = mesh.get('skinIndices', []), mesh.get('skinWeights', [])
+        if 'sourceMeshIndex' not in mesh or not weights or len(joints) != len(weights):
+            return all_indices
+        weighted.update(joint for joint, weight in zip(joints, weights) if weight > 0)
+    nodes = {node['id']: node for node in asset['exportHierarchy']}
+    retained = set()
+    for node in nodes.values():
+        needed = node['type'] == 'mesh'
+        if node['type'] == 'bone' and node['modelId'] == model['id']:
+            index = node['boneIndex']
+            needed = index in weighted or model['bones'][index]['name'] in ('bone_0050','bone_0035')
+        if needed:
+            current = node['id']
+            while current is not None and current not in retained:
+                retained.add(current)
+                current = nodes[current].get('parentId')
+    return sorted(node['boneIndex'] for node in nodes.values() if node['type'] == 'bone'
+                  and node['modelId'] == model['id'] and node['id'] in retained)
 
 
 def make_set_payload(asset, assignments, materials, *, include_mesh=True,
@@ -305,11 +349,12 @@ def make_set_payload(asset, assignments, materials, *, include_mesh=True,
         model, clip = item['model'], item['clip']
         evaluator = PoseEvaluator(model['bones'], clip.get('bones', []))
         model_tracks = [dict(modelId=model['id'], boneIndex=index, frames=[])
-                        for index in range(len(model['bones']))]
+                        for index in _sampled_bone_indices(asset, model)]
         for frame in range(last + 1):
             source_frame = min(item['last'], frame / fps * item['fps'])
             pose = evaluator.evaluate(source_frame, lock_root=not root_motion)
-            for index, track in enumerate(model_tracks):
+            for track in model_tracks:
+                index = track['boneIndex']
                 parent = evaluator.parents[index]
                 local = (pose['world'][index] if parent < 0 else
                          np.linalg.inv(pose['world'][parent]) @ pose['world'][index])

@@ -450,6 +450,9 @@ def load_asset(path, root_path=None) -> dict[str, Any]:
             active.remove(current)
 
     add(path)
+    if path.name.casefold() == 'gameplay1p.owentity' and models:
+        from .pov_geometry import filter_gameplay1p
+        filter_gameplay1p(models[0], material_resolver.look_keys(models[0]), warnings)
     if not any(model['meshes'] or model['bones'] for model in models):
         detail = '\n'.join(warnings[:5])
         raise FormatError(f'No model or skeleton could be loaded from {path.name}.\n{detail}'.strip())
@@ -513,7 +516,8 @@ def build_export_hierarchy(asset):
                             sourceName=bone['name'])
                         bone_ids[bone['name']] = ident
                 for index, mesh in enumerate(model.get('meshes', [])):
-                    add(mid + ':mesh:' + str(index), 'mesh', mesh['name'], group, mid, meshIndex=index)
+                    source = {'sourceMeshIndex': mesh['sourceMeshIndex']} if 'sourceMeshIndex' in mesh else {}
+                    add(mid + ':mesh:' + str(index), 'mesh', mesh['name'], group, mid, meshIndex=index, **source)
             states[mid] = {'entity': entity_id, 'model': group, 'bones': bone_ids}
     return nodes
 

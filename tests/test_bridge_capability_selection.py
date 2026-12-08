@@ -9,6 +9,15 @@ from owpreview.map_export import export_map
 
 
 class BridgeCapabilitySelectionTests(unittest.TestCase):
+    def test_source_library_rejects_old_bridge_before_creating_job(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            client = BridgeClient(root / 'queue')
+            with patch.object(client, 'status', return_value=dict(connected=True, octane=True, stagerRig=True)):
+                with self.assertRaisesRegex(RuntimeError, 'unassigned Motion Sources'):
+                    client.export({'sourceLibrary': True}, root / 'out.c4d', root / 'tex')
+            self.assertFalse((root / 'queue' / 'jobs').exists())
+
     def test_capable_instance_wins_over_newer_old_bridge_and_dispatches(self):
         with tempfile.TemporaryDirectory() as tmp, patch('owpreview.c4d_bridge.time.time', return_value=100):
             root = Path(tmp)

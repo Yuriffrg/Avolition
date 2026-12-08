@@ -41,14 +41,16 @@ async function until(check, description, ms=30000) {
   page.setDefaultTimeout(30000);
   page.on('pageerror',error=>errors.push(error.message));
   let holdExport=true, holdClip='';
-  await page.route('**/api/export_queue_run',async route=>{
+  await page.route('**/api/stager_rig_destination', route=>route.fulfill({json:{ok:true,data:{
+    instance:'test',documentId:'widowmaker-document',documentName:'Widowmaker test.c4d',motionTargetName:'Joints',
+    cameras:[{name:'POV camera',id:'pov-camera'}],existingRigs:{},
+  }}}));
+  await page.route('**/api/create_stager_rig',async route=>{
     const args=route.request().postDataJSON();combinedRequests.push(args);
     if(holdExport){holdExport=false;await new Promise(resolve=>{releaseExport=resolve;});}
     const catalog=JSON.parse(fs.readFileSync(path.join(scratch,'Profile','catalog.json'),'utf8'));
-    const entry=catalog.exportQueue.find(entry=>entry.id===args[0]);
-    assert.ok(entry);
-    const destination=path.join(args[1],entry.name+'.c4d');
-    await route.fulfill({json:{ok:true,data:{path:destination,c4dPath:destination,name:path.basename(destination),files:[destination],warnings:[],textureCount:0}}});
+    assert.ok(catalog.exportQueue.find(entry=>entry.id===args[0].actions[0].id));
+    await route.fulfill({json:{ok:true,data:{warnings:[]}}});
   });
   page.on('request',request=>{
     if(/\/api\/export_animation(?:_set)?$/.test(request.url()))legacyRequests.push(request.postDataJSON());
@@ -136,29 +138,24 @@ async function until(check, description, ms=30000) {
   assert.deepEqual(entry.assignments,[{modelId:'model-0',clipPath:arms},{modelId:'model-1',clipPath:gun}]);
   await page.locator('#fbx-options-button').click();
   const queued=page.locator(`.export-queue-row[data-export-id="${entry.id}"]`);
-  await page.locator('#export-files-tab').click();
   assert.equal(await queued.locator('.export-queue-check').isChecked(),false);
   await page.locator('#output-path').fill(output);await page.locator('#output-path').blur();
   await queued.locator('.export-queue-check').check();
-  await page.locator('#export-selected').click();
-  await until(()=>Boolean(releaseExport),'combined export started');
-  assert.equal(await page.locator('#export-selected').isDisabled(),true,'Prevent duplicate native jobs.');
+  await page.locator('#create-stager-rig').click();
+  await page.waitForFunction(()=>!document.querySelector('#stager-insert').disabled);
+  await page.locator('#stager-insert').click();
+  await until(()=>Boolean(releaseExport),'combined rig import started');
+  assert.equal(await page.locator('#stager-insert').isDisabled(),true,'Prevent duplicate native jobs.');
   assert.equal(combinedRequests.length,1);
-  const request=combinedRequests[0];
-  assert.equal(request[0],entry.id);assert.equal(request[1],output);
-  assert.equal(request[2].rootMotion,true);assert.equal(request[2].includeMesh,true);assert.equal(request[2].bakeTextures,true);
-  assert.equal('lockRoot' in request[2],false,'Preview in-place is never sent as export root-motion configuration.');
+  assert.deepEqual(combinedRequests[0],[{instance:'test',documentId:'widowmaker-document',kind:'pov',cameraId:'pov-camera',rootMotionId:'',actions:[{id:entry.id}]}]);
+  releaseExport();releaseExport=null;
+  await page.waitForFunction(()=>!document.querySelector('#stager-rig-dialog').open);
+  assert.match(await page.locator('#export-queue-status').innerText(),/Rig ready in Widowmaker test/);
+  assert.equal(await queued.locator('.export-queue-check').isChecked(),true);
   await page.locator('#close-export-menu').click();
   await page.locator('#tab-toolchain').click();
   assert.equal(await page.locator('#overwatch-install').inputValue(),'D:\\Game path 日本語');
-  releaseExport();releaseExport=null;
   await page.locator('#tab-animations').click();
-  await page.waitForFunction(()=>!document.querySelector('#export-animation-set').disabled);
-  await page.locator('#fbx-options-button').click();
-  assert.equal(await queued.locator('.export-queue-state').innerText(),'Completed');
-  assert.match(await queued.locator('.export-queue-state').getAttribute('title'),/\.c4d/);
-  assert.equal(await queued.locator('.export-queue-check').isChecked(),false);
-  await page.locator('#close-export-menu').click();
   assert.deepEqual(await assigned(),expected,'Tab switching and export retain both assignments.');
 
   await openAnimationSetup(page);
@@ -181,7 +178,7 @@ async function until(check, description, ms=30000) {
   for(const source of unchanged)assert.equal(hash(source.file),source.hash,'Source assets remain unchanged.');
   assert.deepEqual(errors,[]);assert.deepEqual(legacyRequests,[]);
   Object.assign(report,{passed:true,partialMatches:[85,18],timelineFrames:46,shortClipHolds:true,toolchainOnlyDirectories:true,
-    queuedSnapshot:entry,combinedRequests:combinedRequests.map(args=>({id:args[0],output:args[1],options:args[2]})),
+    queuedSnapshot:entry,combinedRequests:combinedRequests.map(args=>args[0]),
     noImplicitExport:true,queuedExport:true,readOnlyAssets:true});
   console.log(JSON.stringify(report));
 })().catch(error=>{report.error=error.stack;console.error(error);process.exitCode=1;}).finally(async()=>{

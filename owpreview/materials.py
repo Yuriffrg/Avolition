@@ -331,6 +331,22 @@ class MaterialResolver:
         self._descriptors[path] = result
         return result
 
+    def look_keys(self, model):
+        """Read declared visibility slots independently of material/texture availability."""
+        reference = model.get('materialLook')
+        if not reference:
+            return None
+        path = self.resolve(Path(model['path']), reference, extension='.owmat')
+        if path is None:
+            return None
+        try:
+            look = self._read(path)
+            if look['kind'] == 'look':
+                return {key for key, reference in look['entries'] if reference}
+        except (OSError, FormatError):
+            pass
+        return None
+
     def for_model(self, model, entity_look='', *, partial=False):
         """Map the model-look's uint64 material keys to per-material descriptors."""
         model_path = Path(model['path']).resolve()

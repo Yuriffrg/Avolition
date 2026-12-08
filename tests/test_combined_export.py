@@ -149,7 +149,7 @@ class CombinedExportTests(unittest.TestCase):
         self.assertFalse(any(obj.tracks for obj in nodes))
         tagged = [obj for obj in nodes if any(tag.GetType()==native.Tmotionsystem for tag in obj.tags)]
         skeletons = [node for node in asset['exportHierarchy'] if node['type']=='skeleton' and node['modelId'] in ('arms','gun')]
-        self.assertEqual([obj.name for obj in tagged],[skeletons[0]['name']])
+        self.assertEqual([obj.name for obj in tagged],['Joints'])
         self.assertEqual(report['motionClipCount'], 1)
         self.assertEqual(report['motionTrackCount'], 24)
         self.assertEqual(report['motionSourceNames'],['Reload'])

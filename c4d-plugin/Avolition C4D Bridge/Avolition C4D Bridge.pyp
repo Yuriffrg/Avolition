@@ -9,7 +9,7 @@ from whitehound_c4d.c4d_stager import dispatch
 
 # Private prototype IDs, separate from the user's Overwatch Entities/Maps IDs.
 PLUGIN_ID = 1066202606
-BRIDGE_VERSION = '0.7.14'
+BRIDGE_VERSION = '0.7.16'
 BRIDGE_NAME = 'Avolition C4D Bridge'
 
 
@@ -18,7 +18,7 @@ def capabilities():
             'pluginPath': os.path.dirname(os.path.abspath(__file__)),
             'cinemaVersion': c4d.GetC4DVersion(), 'mapInstances': True,
             'motionClips': True, 'skeletonMotionClips': True, 'combinedMotionClips': True, 'mapTiming24': True,
-            'exactFrameTimes': True, 'optimizedGameplay1P': True, 'povHeightZero': True, 'stagerRig': True,
+            'exactFrameTimes': True, 'optimizedGameplay1P': True, 'povHeightZero': True, 'stagerRig': True, 'stagerSourceLibrary': True,
             'octane': c4d.plugins.FindPlugin(1029501, c4d.PLUGINTYPE_MATERIAL) is not None}
 
 

@@ -123,6 +123,13 @@ func LoadAssetWith(path, rootPath string, opts LoadOptions) (*Asset, error) {
 	if err := loader.add(path, nil, "", 0, ""); err != nil {
 		return nil, err
 	}
+	if strings.EqualFold(pypath.Name(path), "Gameplay1P.owentity") && len(loader.models) > 0 {
+		var keys map[string]bool
+		if resolver, ok := loader.materials.(interface{ LookKeys(*Model) map[string]bool }); ok {
+			keys = resolver.LookKeys(loader.models[0])
+		}
+		filterGameplay1P(loader.models[0], keys, &loader.warnings)
+	}
 	loaded := false
 	for _, model := range loader.models {
 		if len(model.Meshes) > 0 || len(model.Bones) > 0 {

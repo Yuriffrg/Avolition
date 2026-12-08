@@ -97,6 +97,8 @@ func init() {
 		"library_settings": m("changes", 0, []any{nil}, "", func(a *API, x []any) (any, error) {
 			return a.LibrarySettings(x[0])
 		}),
+		"export_model": m("entity_path,scene_name,output_folder,options", 2, []any{nil, nil}, "bridge,objectNames",
+			func(a *API, x []any) (any, error) { return a.ExportModel(x[0], x[1], x[2], x[3]) }),
 		"export_queue_save":   m("entry", 1, nil, "objectNames", func(a *API, x []any) (any, error) { return a.ExportQueueSave(x[0]) }),
 		"export_queue_remove": m("ident", 1, nil, "", func(a *API, x []any) (any, error) { return a.ExportQueueRemove(x[0]) }),
 		"export_queue_run": m("ident,output_folder,options", 1, []any{nil, nil}, "bridge,objectNames",

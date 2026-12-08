@@ -559,11 +559,11 @@ type nonuniformScaleError struct{ error }
 
 // bakeTracks samples every frame of a model's rig into local matrices.
 // frameSource maps an output frame to the clip frame.
-func bakeTracks(model *formats.Model, evaluator *exportpose.Evaluator, last int64, rootMotion bool,
+func bakeTracks(model *formats.Model, indices []int, evaluator *exportpose.Evaluator, last int64, rootMotion bool,
 	staticWorldScales [][3]float64, frameSource func(int64) float64, fail func(index int, frame int64) error) ([]Track, error) {
-	tracks := make([]Track, len(model.Bones))
-	for i := range tracks {
-		tracks[i] = Track{ModelID: model.ID, BoneIndex: i, Frames: make([]formats.Mat4, 0, last+1)}
+	tracks := make([]Track, len(indices))
+	for i, index := range indices {
+		tracks[i] = Track{ModelID: model.ID, BoneIndex: index, Frames: make([]formats.Mat4, 0, last+1)}
 	}
 	pose := evaluator.NewPose()
 	for frame := int64(0); frame <= last; frame++ {
@@ -579,7 +579,8 @@ func bakeTracks(model *formats.Model, evaluator *exportpose.Evaluator, last int6
 				}
 			}
 		}
-		for i := range tracks {
+		for trackIndex := range tracks {
+			i := tracks[trackIndex].BoneIndex
 			parent := evaluator.Parents[i]
 			local := pose.World[i]
 			if parent >= 0 {
@@ -592,7 +593,7 @@ func bakeTracks(model *formats.Model, evaluator *exportpose.Evaluator, last int6
 			if _, _, _, err := exportpose.Decompose(&local); err != nil {
 				return nil, nonuniformScaleError{fail(i, frame)}
 			}
-			tracks[i].Frames = append(tracks[i].Frames, local.ColumnMajor())
+			tracks[trackIndex].Frames = append(tracks[trackIndex].Frames, local.ColumnMajor())
 		}
 	}
 	return tracks, nil
@@ -683,7 +684,7 @@ func MakePayload(asset *formats.Asset, clip *formats.Clip, materials *Materials,
 	if err != nil {
 		return nil, err
 	}
-	tracks, err := bakeTracks(selected, evaluator, last, opts.RootMotion, nil,
+	tracks, err := bakeTracks(selected, sampledBoneIndices(asset, selected), evaluator, last, opts.RootMotion, nil,
 		func(frame int64) float64 { return float64(frame) },
 		func(index int, frame int64) error {
 			return valueError("C4D cannot represent this clip's nonuniform scale without extra hierarchy nodes (" +
@@ -865,11 +866,12 @@ func MakeSetPayload(asset *formats.Asset, assignments []Assignment, materials *M
 				model.Name + ", " + model.Bones[index].Name + ", frame " + strconv.FormatInt(frame, 10) +
 				"). The original hierarchy has been retained.")
 		}
-		modelTracks, err := bakeTracks(model, evaluator, last, opts.RootMotion, nil, sourceFrame, fail)
+		indices := sampledBoneIndices(asset, model)
+		modelTracks, err := bakeTracks(model, indices, evaluator, last, opts.RootMotion, nil, sourceFrame, fail)
 		var shear nonuniformScaleError
 		if opts.BakeScaleToJointPositions && errors.As(err, &shear) {
 			scales := evaluator.Evaluate(0, !opts.RootMotion).Scales
-			modelTracks, err = bakeTracks(model, evaluator, last, opts.RootMotion, scales, sourceFrame, fail)
+			modelTracks, err = bakeTracks(model, indices, evaluator, last, opts.RootMotion, scales, sourceFrame, fail)
 			if err == nil {
 				scaleWarnings = append(scaleWarnings, opts.Name+" ("+model.Name+
 					"): held animated scale at frame zero and baked its effect on joint positions. Direct scale deformation is omitted.")

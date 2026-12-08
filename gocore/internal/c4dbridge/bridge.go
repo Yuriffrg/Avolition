@@ -39,7 +39,7 @@ const (
 	SetupMessage = "C4D export needs Cinema 4D with Octane and the included Avolition C4D Bridge. " +
 		"Copy the Avolition C4D Bridge folder from this download into Cinema 4D's " +
 		"plugins folder, restart Cinema 4D, then export again. Keep Cinema 4D open."
-	MapBridgeMessageText = "Install the bundled Avolition C4D Bridge 0.7.14, replacing the old bridge " +
+	MapBridgeMessageText = "Install the bundled Avolition C4D Bridge 0.7.16, replacing the old bridge " +
 		"copy, then restart Cinema 4D with Octane. Keep only one bridge installed."
 	FeatureBridgeMessage = "This export needs the updated motion clip and map timing support. " + MapBridgeMessageText
 )
@@ -319,7 +319,7 @@ func (c *Client) liveStatus(instanceID string) *Status {
 		octane, _ := fields.Get("octane")
 		maps, _ := fields.Get("mapInstances")
 		features := 0
-		for _, capability := range []string{"motionClips", "skeletonMotionClips", "combinedMotionClips", "exactFrameTimes", "optimizedGameplay1P", "povHeightZero", "mapTiming24", "stagerRig"} {
+		for _, capability := range []string{"motionClips", "skeletonMotionClips", "combinedMotionClips", "exactFrameTimes", "optimizedGameplay1P", "povHeightZero", "mapTiming24", "stagerRig", "stagerSourceLibrary"} {
 			value, _ := fields.Get(capability)
 			if string(value) == "true" {
 				features++
@@ -419,7 +419,7 @@ func requiredCapabilities(payload any) []string {
 		return p.RequiredBridgeCapabilities()
 	}
 	var flags []string
-	for _, pair := range [][2]string{{"motionClip", "combinedMotionClips"}, {"motionClip", "exactFrameTimes"}, {"gameplay1P", "optimizedGameplay1P"}, {"gameplay1P", "povHeightZero"}, {"mapTiming24", "mapTiming24"}} {
+	for _, pair := range [][2]string{{"motionClip", "combinedMotionClips"}, {"motionClip", "exactFrameTimes"}, {"gameplay1P", "optimizedGameplay1P"}, {"gameplay1P", "povHeightZero"}, {"mapTiming24", "mapTiming24"}, {"sourceLibrary", "stagerSourceLibrary"}} {
 		var raw []byte
 		switch p := payload.(type) {
 		case map[string]any:
@@ -477,7 +477,7 @@ func (c *Client) Export(payload any, destination, textureFolder string, options 
 		return nil, runtimeError("The reviewed Cinema 4D instance is no longer available. Review the destination again.")
 	}
 	if options.Stager && status.Connected() && !status.isTrue("stagerRig") {
-		return nil, runtimeError("Create Stager rig needs Avolition C4D Bridge 0.7.14 and the Avolition Stager plugin. Open Cinema 4D with both plugins loaded.")
+		return nil, runtimeError("Create Stager rig needs Avolition C4D Bridge 0.7.16 and the Avolition Stager plugin. Open Cinema 4D with both plugins loaded.")
 	}
 	if !status.Connected() {
 		return nil, runtimeError(SetupMessage)
@@ -490,6 +490,9 @@ func (c *Client) Export(payload any, destination, textureFolder string, options 
 	}
 	for _, capability := range requiredCapabilities(payload) {
 		if !status.isTrue(capability) {
+			if capability == "stagerSourceLibrary" {
+				return nil, runtimeError("Importing unassigned Motion Sources requires the updated Avolition C4D Bridge. " + MapBridgeMessageText)
+			}
 			return nil, runtimeError(FeatureBridgeMessage)
 		}
 	}

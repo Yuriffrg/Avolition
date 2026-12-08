@@ -221,7 +221,7 @@ def make_api():
              'SAVEDOCUMENTFLAGS_DONTADDTORECENTLIST FORMAT_C4DEXPORT PLUGINTYPE_MATERIAL PLUGINTYPE_SHADER '
              'RDATA_RENDERENGINE BIT_VPDISABLED Tmotionsystem Omotionclip CTpla '
              'ID_BASEOBJECT_ABS_SCALE ID_BASEOBJECT_FROZEN_SCALE ID_MT_LAYER_VALUE ID_MT_LAYER_MODE '
-             'ID_MT_LAYER_MODE_MIX ID_MT_CLIP_SOURCE ID_MT_CLIP_START ID_MT_CLIP_END ID_MT_CLIP_TIMWARPWND '
+             'ID_MT_LAYER_MODE_MIX ID_MT_CLIP_SOURCE ID_MT_CLIP_START ID_MT_CLIP_END ID_MT_CLIP_TIMWARPWND ID_MT_TAG_SHOWGHOSTS '
              'GETBRANCHINFO_NONE NLAbase').split()
     for name in names: setattr(api, name, name)
     api.VECTOR_X, api.VECTOR_Y, api.VECTOR_Z = 0, 1, 2
@@ -339,7 +339,8 @@ class NativeSceneTests(unittest.TestCase):
         self.assertEqual(snapshot['clips'][0]['source'],'ADS UP')
         self.assertEqual(snapshot['clips'][0]['layer'],'Layer 0')
         self.assertEqual(snapshot['clips'][0]['owner'],(0,0,0))
-        self.assertEqual(snapshot['clips'][0]['ownerName'],'Custom rig')
+        self.assertEqual(snapshot['clips'][0]['ownerName'],'Joints')
+        self.assertFalse(snapshot['clips'][0]['showMotionClipGhosts'])
         self.assertEqual(snapshot['clips'][0]['start'],0)
         self.assertAlmostEqual(snapshot['clips'][0]['end'],1/29.97)
         self.assertTrue(result['verifiedNativeScene'])

@@ -45,7 +45,30 @@ func TestOldBridgeCannotReceiveStagerJobs(t *testing.T) {
 	b := NewClient(queue)
 	b.statusFunc = fakeStatus(true)
 	_, err := b.Export(obj("operation", "stagerDestination"), "", "", ExportOptions{Stager: true})
-	if err == nil || !strings.Contains(err.Error(), "0.7.14") || exists(filepath.Join(queue, "jobs")) {
+	if err == nil || !strings.Contains(err.Error(), "0.7.16") || exists(filepath.Join(queue, "jobs")) {
 		t.Fatal(err)
+	}
+}
+
+func TestSourceLibraryRequiresCapableReviewedBridgeBeforeCreatingJob(t *testing.T) {
+	queue := t.TempDir()
+	b := NewClient(queue)
+	status := obj("protocol", 1, "instance", "reviewed", "heartbeat", Float(now()), "octane", true, "stagerRig", true)
+	path := filepath.Join(queue, "status-reviewed.json")
+	mustWrite(t, path, status)
+	payload := obj("operation", "stagerDestination", "sourceLibrary", true)
+	_, err := b.Export(payload, "", "", ExportOptions{Stager: true, Instance: "reviewed"})
+	if err == nil || !strings.Contains(err.Error(), "unassigned Motion Sources") || exists(filepath.Join(queue, "jobs")) {
+		t.Fatal("old bridge accepted a source library job", err)
+	}
+	status.Set("stagerSourceLibrary", true)
+	mustWrite(t, path, status)
+	b.sleep = func(float64) {
+		job := filepath.Join(queue, "jobs", listDir(t, filepath.Join(queue, "jobs"))[0])
+		mustWrite(t, filepath.Join(job, "result.json"), obj("ok", true, "data", obj("documentName", "Watchpoint.c4d")))
+	}
+	raw, err := b.Export(payload, "", "", ExportOptions{Stager: true, Instance: "reviewed"})
+	if err != nil || !strings.Contains(string(raw), "Watchpoint.c4d") {
+		t.Fatal(string(raw), err)
 	}
 }

@@ -94,12 +94,15 @@ def _mark(c4d, node, rig_id, role, ident='', fingerprint=''):
     node.GetDataInstance().SetContainer(MARKER, data)
 
 
-def _get_registration():
+def _get_registration(source_library=False):
     try:
-        from whitehound_camera.registration import register_rig
+        from whitehound_camera import registration
     except ImportError as exc:
         raise RuntimeError('Install the matching Avolition Stager plugin and restart Cinema 4D.') from exc
-    return register_rig
+    if source_library and getattr(registration, 'REGISTRATION_SOURCE_LIBRARY_VERSION', 0) < 1:
+        raise RuntimeError('This import needs Avolition Stager support for unassigned Motion Sources. '
+                           'Install the updated Stager plugin separately and restart Cinema 4D.')
+    return registration.register_rig
 
 
 def _source_list(doc):
@@ -269,7 +272,7 @@ def _action_payload(payload, row, include_mesh, rig_scales):
             track = dict(modelId=key[0], boneIndex=key[1],
                          frames=[node.get('matrix', IDENTITY)] * (animation['lastFrame'] + 1))
         # A shared hierarchy has one static scale per joint. Preserve its
-        # Idle scale and all source rotations/translations. ADS Down on the
+        # initial scale and all source rotations/translations. ADS Down on the
         # real Widowmaker has a different static scale on bone_00DE.
         scale = _scales(track['frames'][0])
         wanted = rig_scales[node['id']]
@@ -308,7 +311,7 @@ def _layer_clip(c4d, target):
 
 def _stage(c4d, payload, destination, publish, rig_scales, include_mesh):
     """Build geometry/weights once, then evaluate every source on the same rig."""
-    rows = sorted(payload['actions'], key=lambda row: row['role'] != 'idle')
+    rows = sorted(payload['actions'], key=lambda row: row.get('role') != 'idle')
     def assemble(candidate, objects, report):
         root = candidate.GetFirstObject()
         if root is None:
@@ -354,6 +357,19 @@ def _stage(c4d, payload, destination, publish, rig_scales, include_mesh):
         clip[c4d.ID_MT_CLIP_END] = first_source[SOURCE_END]
         candidate.SetTime(c4d.BaseTime(0))
         candidate.ExecutePasses(None, True, True, True, c4d.BUILDFLAGS_NONE)
+        if payload.get('sourceLibrary'):
+            # All sources have been checked on this single shared rig. Leave
+            # its evaluated first pose visible without assigning a timeline
+            # animation or inventing an Idle. Keep the shared static scales.
+            pose = [(node, node.GetMl()) for _, node in _walk(root)]
+            posed_nodes = [node for node, _ in pose]
+            first_pose = _pose_snapshots(c4d, candidate, [0], rows[0]['animation']['fps'], posed_nodes)
+            clip.Remove()
+            for node, matrix in pose:
+                node.SetMl(matrix)
+            candidate.ExecutePasses(None, True, True, True, c4d.BUILDFLAGS_NONE)
+            _check_poses(first_pose, _pose_snapshots(c4d, candidate, [0], rows[0]['animation']['fps'], posed_nodes),
+                         'Removing the temporary preview clip changed the rig pose.', posed_nodes, [0], native_nla=True)
         if include_mesh:
             _persist_textures(candidate, destination.parent)
         return publish(candidate, root, target, objects, sources, report)
@@ -372,7 +388,8 @@ def _place_in_project_units(c4d, doc, root):
 
 
 def _create(c4d, doc, payload, destination):
-    register = _get_registration()
+    source_library = bool(payload.get('sourceLibrary'))
+    register = _get_registration(source_library)
     kind = payload['kind']
     rows = payload['actions']
     if kind not in ('pov', 'actor') or not payload['rigId'] or not payload['rigFingerprint']:
@@ -381,6 +398,8 @@ def _create(c4d, doc, payload, destination):
         raise ValueError('Select one or more distinct named animation setups.')
     if any(not row['id'] or not row['name'] or not row['fingerprint'] for row in rows):
         raise ValueError('Each setup needs an identity, nickname and animation fingerprint.')
+    if source_library and any(row.get('role', 'unassigned') != 'unassigned' for row in rows):
+        raise ValueError('Import sources without roles, then assign them in Stager.')
     rig_id = payload['rigId']
     motion_id = payload.get('rootMotionId')
     camera = None
@@ -392,7 +411,7 @@ def _create(c4d, doc, payload, destination):
     if existing is not None:
         rig_scales = json.loads(_marker(existing).GetString(5))
     else:
-        rig_scales = _rig_scales(payload, next((row for row in rows if row['role'] == 'idle'), rows[0]))
+        rig_scales = _rig_scales(payload, next((row for row in rows if row.get('role') == 'idle'), rows[0]))
     if existing_target is not None and motion_id:
         hits = [node for node in [existing, *(obj for _, obj in _walk(existing.GetDown()))]
                 if (mark := _marker(node)) is not None and mark.GetString(3) == motion_id]
@@ -425,8 +444,9 @@ def _create(c4d, doc, payload, destination):
             root_id = next((ident for ident, node in objects.items() if node == root), '')
             _mark(c4d, root, rig_id, 'root', root_id, payload['rigFingerprint'])
             _marker(root).SetString(5, json.dumps(rig_scales, separators=(',', ':')))
-            first_source = _layer_clip(c4d, target)[c4d.ID_MT_CLIP_SOURCE]
-            base_id = next(ident for ident, node in staged.items() if node == first_source)
+            if not source_library:
+                first_source = _layer_clip(c4d, target)[c4d.ID_MT_CLIP_SOURCE]
+                base_id = next(ident for ident, node in staged.items() if node == first_source)
         else:
             root, target, motion = existing, existing_target, existing_motion
         c4d.StopAllThreads()
@@ -472,11 +492,12 @@ def _create(c4d, doc, payload, destination):
                 root.Remove()
                 doc.InsertObject(root, parent=camera)
                 record_new(root)
-                clip = _layer_clip(c4d, target)
-                clip[c4d.ID_MT_CLIP_SOURCE] = sources[base_id]
-                _mark(c4d, clip, rig_id, 'baseClip', base_id)
-                if clip[c4d.ID_MT_CLIP_SOURCE] not in sources.values():
-                    raise RuntimeError('The imported Motion Clip lost its source link.')
+                if not source_library:
+                    clip = _layer_clip(c4d, target)
+                    clip[c4d.ID_MT_CLIP_SOURCE] = sources[base_id]
+                    _mark(c4d, clip, rig_id, 'baseClip', base_id)
+                    if clip[c4d.ID_MT_CLIP_SOURCE] not in sources.values():
+                        raise RuntimeError('The imported Motion Clip lost its source link.')
                 for _, obj in _walk(root.GetDown()):
                     for tag in obj.GetTags():
                         if hasattr(tag, 'GetJointCount') and any(
@@ -497,13 +518,15 @@ def _create(c4d, doc, payload, destination):
                             clip[c4d.ID_MT_CLIP_SOURCE] = sources[mark.GetString(3)]
             assignments = []
             for row in rows:
-                item = dict(id=row['id'], name=row['name'], role=row['role'], source=sources[row['id']])
+                item = dict(id=row['id'], name=row['name'], role=row.get('role', 'unassigned'), source=sources[row['id']])
                 if row.get('binding') is not None:
                     item['key'] = row['binding']
                 if row.get('edge'):
                     item['edge'] = row['edge']
                 assignments.append(item)
             options = dict(repair=True, recovered_sources=linked) if repair else {}
+            if source_library:
+                options['source_library'] = True
             registered = register(doc, rig_id=rig_id, kind=kind, root=root, target=target,
                                   root_motion=motion, camera=camera, assignments=assignments, **options)
         except Exception:
@@ -544,7 +567,7 @@ def dispatch(payload, destination):
         return build_scene(payload, destination)
     doc = c4d.documents.GetActiveDocument()
     if operation == 'stagerDestination':
-        _get_registration()
+        _get_registration(bool(payload.get('sourceLibrary')))
         return _destination(c4d, doc, payload.get('rigIds'))
     if operation != 'createStagerRig':
         raise ValueError('Unsupported Cinema 4D bridge operation.')

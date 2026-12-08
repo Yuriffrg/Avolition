@@ -113,6 +113,9 @@ def create_motion_clips(c4d, doc, name, duration, rigs):
             obj.Remove()
             obj.InsertUnderLast(root)
             obj.SetMg(matrix)
+    # The Motion System's target is always the exported Joints null. Rename
+    # before cloning so every staged action has the same hierarchy identity.
+    root.SetName('Joints')
     members = []
     for _, owned in roots:
         for obj in owned:
@@ -134,6 +137,7 @@ def create_motion_clips(c4d, doc, name, duration, rigs):
     tag = c4d.BaseTag(c4d.Tmotionsystem)
     if tag is None:
         raise RuntimeError('Cinema 4D could not create a Motion System tag.')
+    tag[c4d.ID_MT_TAG_SHOWGHOSTS] = False
     root.InsertTag(tag)
     layer = c4d.BaseList2D(MOTION_LAYER)
     clip = c4d.BaseList2D(c4d.Omotionclip)
@@ -206,6 +210,7 @@ def motion_snapshot(c4d, doc, frame_count):
                         clips.append(dict(name=clip.GetName(), source=source.GetName(),
                                           layer=layer.GetName(),
                                           owner=owner_path, ownerName=root.GetName(), ownerType=root.GetType(),
+                                          showMotionClipGhosts=bool(tag[c4d.ID_MT_TAG_SHOWGHOSTS]),
                                           start=clip[c4d.ID_MT_CLIP_START].Get(),
                                           end=clip[c4d.ID_MT_CLIP_END].Get(),
                                           weight=layer[c4d.ID_MT_LAYER_VALUE],

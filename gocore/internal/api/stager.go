@@ -71,37 +71,9 @@ func (a *API) stagerSelection(ids []any) ([]*ordered.Map[any], *formats.Asset, e
 	return selected, asset, nil
 }
 
-// Match the Motion System owner's choice in c4d_motion.create_motion_clips.
-// Disjoint skeletons receive a shared Joints null when the native rig is built.
-func stagerTarget(asset *formats.Asset) string {
-	if pov, _ := c4dexport.SourceIdentity(asset.Path); pov {
-		return "Joints"
-	}
-	// The native library fills every unassigned skeleton with rest keys so
-	// a previous action cannot leave an attachment in its animated pose.
-	nodes := map[string]formats.Node{}
-	var roots []formats.Node
-	for _, n := range asset.ExportHierarchy {
-		nodes[n.ID] = n
-		if n.Type == "skeleton" {
-			roots = append(roots, n)
-		}
-	}
-	for _, candidate := range roots {
-		all := true
-		for _, r := range roots {
-			for r.ID != candidate.ID && r.ParentID != nil {
-				r = nodes[*r.ParentID]
-			}
-			if r.ID != candidate.ID {
-				all = false
-				break
-			}
-		}
-		if all {
-			return candidate.Name
-		}
-	}
+// New native Motion Systems always use Joints, including a single Actor rig.
+// The review response separately supplies an existing rig's user-edited name.
+func stagerTarget(_ *formats.Asset) string {
 	return "Joints"
 }
 
@@ -120,7 +92,7 @@ func (a *API) StagerRigDestination(value any) (any, error) {
 	if instance == "" {
 		return nil, newValueError(c4dbridge.SetupMessage)
 	}
-	request := map[string]any{"operation": "stagerDestination", "rigIds": map[string]string{
+	request := map[string]any{"operation": "stagerDestination", "sourceLibrary": true, "rigIds": map[string]string{
 		"actor": stagerRigID("actor", entries[0]), "pov": stagerRigID("pov", entries[0]),
 	}}
 	raw, err := bridge.Export(request, "", "", c4dbridge.ExportOptions{Stager: true, Instance: instance})
@@ -149,7 +121,7 @@ func (a *API) StagerRigDestination(value any) (any, error) {
 func stagerActions(req *ordered.Map[any], kind string) (ids []any, rows []*ordered.Map[any], err error) {
 	actions, _ := get(req, "actions").([]any)
 	seen := map[string]bool{}
-	valid := map[string]bool{"idle": true, "action": true}
+	valid := map[string]bool{"idle": true, "action": true, "unassigned": true}
 	if kind == "pov" {
 		for _, r := range []string{"adsUp", "adsDown", "reload"} {
 			valid[r] = true
@@ -164,27 +136,46 @@ func stagerActions(req *ordered.Map[any], kind string) (ids []any, rows []*order
 		if !ok || !keysSubset(row, "id", "role", "binding", "edge") {
 			return nil, nil, newValueError("Invalid Stager action assignment.")
 		}
-		role, _ := get(row, "role").(string)
-		if !valid[role] {
-			return nil, nil, newValueError("Choose an explicit role for every selected setup.")
+		role, isString := get(row, "role").(string)
+		if _, exists := row.Get("role"); exists && !isString {
+			return nil, nil, newValueError("Invalid Stager source role.")
 		}
-		if seen[role] && role != "action" {
+		if role == "" {
+			role = "unassigned"
+		}
+		if !valid[role] {
+			return nil, nil, newValueError("Invalid Stager source role.")
+		}
+		if seen[role] && role != "action" && role != "unassigned" {
 			return nil, nil, newValueError("Use each named Stager role only once.")
 		}
 		seen[role] = true
 		if edge, exists := row.Get("edge"); exists && edge != "press" && edge != "release" {
 			return nil, nil, newValueError("Choose a press or release edge.")
 		}
+		if _, exists := row.Get("edge"); exists && role == "unassigned" {
+			return nil, nil, newValueError("Assign input bindings in Stager after importing the sources.")
+		}
 		if binding, exists := row.Get("binding"); exists {
 			text, ok := binding.(string)
-			if !ok || len(text) > 64 {
+			if !ok || len(text) > 64 || (role == "unassigned" && text != "") {
 				return nil, nil, newValueError("Invalid input binding.")
 			}
 		}
 		ids = append(ids, get(row, "id"))
-		rows = append(rows, cloneDict(row))
+		normalized := cloneDict(row)
+		normalized.Set("role", role)
+		rows = append(rows, normalized)
 	}
-	if !seen["idle"] {
+	if len(rows) == 0 {
+		return nil, nil, newValueError("Select one or more saved animation setups.")
+	}
+	if seen["unassigned"] && len(seen) != 1 {
+		return nil, nil, newValueError("Import sources without roles, then assign them in Stager.")
+	}
+	// Older API clients may still send explicit assignments. New imports are
+	// only a source library; Idle and controls are authored separately in Stager.
+	if !seen["unassigned"] && !seen["idle"] {
 		return nil, nil, newValueError("Assign an Idle source for this rig.")
 	}
 	return ids, rows, nil
@@ -325,7 +316,8 @@ func (a *API) CreateStagerRig(value any) (any, error) {
 		}
 	}
 	payload := map[string]any{"version": 1, "operation": "createStagerRig", "documentId": document, "kind": kind,
-		"cameraId": camera, "rootMotionId": rootMotion, "rigId": rigId, "rigFingerprint": rigFingerprint, "actions": rows, "asset": native,
+		"sourceLibrary": get(rows[0], "role") == "unassigned",
+		"cameraId":      camera, "rootMotionId": rootMotion, "rigId": rigId, "rigFingerprint": rigFingerprint, "actions": rows, "asset": native,
 		"materials": materials, "includeMesh": true, "gameplay1P": pov, "heroName": hero, "name": asset.Name, "warnings": dedupe(warnings)}
 	timeout := float64(c4dbridge.MapExportTimeout)
 	return a.bridge.MapBridge().Export(payload, "", textureFolder, c4dbridge.ExportOptions{Stager: true, Instance: instance, Timeout: &timeout})

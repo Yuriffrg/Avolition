@@ -33,7 +33,7 @@ from owpreview.map_jobs import MapExportJobs
 
 BASE = Path(__file__).resolve().parent
 MAX_EXPORT_QUEUE = 1000
-API_METHODS = ('bootstrap', 'browse_root', 'browse_output', 'set_output_folder', 'set_export_settings', 'export_animation', 'export_animation_set', 'c4d_status',
+API_METHODS = ('bootstrap', 'browse_root', 'browse_output', 'set_output_folder', 'set_export_settings', 'export_animation', 'export_animation_set', 'export_model', 'c4d_status',
                'browse_entity', 'scan_root', 'load_entity', 'preview_entity', 'release_entity_preview', 'load_texture', 'load_animation', 'save_annotation', 'ping', 'close_app',
                'workflow_settings', 'use_library_directory', 'browse_workflow_directory', 'open_toolchain_output',
                'toolchain_status', 'toolchain_check', 'toolchain_install', 'toolchain_validate', 'toolchain_list',
@@ -213,7 +213,7 @@ class BrowserAPI:
                 'exportQueue': queue,
                 'maps': self._map_settings(),
                 'mapExport': self._map_exports.snapshot(),
-                'version': '0.8.35', 'appName': 'Avolition', 'browserMode': not self._desktop_mode}
+                'version': '0.8.39', 'appName': 'Avolition', 'browserMode': not self._desktop_mode}
 
     def _map_settings(self):
         saved = self._catalog.get('maps', {})
@@ -868,6 +868,49 @@ class BrowserAPI:
             result['assignments'] = payload['animation'].get('assignments', [])
             result['fps'] = payload['animation']['fps']
             result['lastFrame'] = payload['animation']['lastFrame']
+            self._record_export(folder, folder_existed, result)
+            return result
+
+    @reply
+    def export_model(self, entity_path, scene_name, output_folder=None, options=None):
+        """Publish a complete rest model without changing any animation setup."""
+        from owpreview.c4d_export import make_model_payload
+        from owpreview.export_textures import bake_materials
+        if options is not None and not isinstance(options, dict):
+            raise ValueError('Invalid scene export options.')
+        options = dict(options or {})
+        settings = fbx_options(dict(options, clipEnabled=False, enabled=False, c4dEnabled=True, includeMesh=True))
+        if not isinstance(entity_path, str) or not Path(entity_path).is_absolute():
+            raise ValueError('Load an entity or model before exporting a model.')
+        root_path = options.get('rootPath') or self._root
+        if root_path and not Path(root_path).is_absolute():
+            raise ValueError('Invalid export root.')
+        name = str(scene_name or '').strip()
+        if name.lower().endswith('.c4d'):
+            name = name[:-4]
+        filename = self._copy_name(name)
+        folder = self._folder_path(self._output_folder() if output_folder is None else output_folder)
+        asset = load_asset(entity_path, root_path=root_path)
+        names = options['objectNames'] if 'objectNames' in options else self._register_names(entity_path, asset)['objectNames']
+        asset = apply_object_names(asset, names)
+        payload = make_model_payload(asset, {}, name=Path(filename).stem)
+        status = self._c4d_bridge.status()
+        if not status['connected'] or not status.get('octane'):
+            raise RuntimeError(status['message'])
+        with self._lock:
+            folder_existed = folder.exists()
+            def build(destinations, texture_folder):
+                if settings['bakeTextures']:
+                    baked = bake_materials(asset, texture_folder)
+                else:
+                    baked = {'materials': {model['id']: {str(k): dict(v, maps={})
+                        for k, v in model.get('materials', {}).items()} for model in asset['models']}, 'warnings': []}
+                payload['materials'] = baked['materials']
+                result = self._c4d_bridge.export(payload, destinations['c4d'], texture_folder)
+                warnings = payload.get('warnings', []) + baked.get('warnings', []) + result.get('warnings', [])
+                return {'warnings': list(dict.fromkeys(warnings))}
+            result = export_bundle(Path(entity_path), folder, filename, build, ('c4d',))
+            result.update(assignments=[], fps=payload['animation']['fps'], lastFrame=0)
             self._record_export(folder, folder_existed, result)
             return result
 
